@@ -59,13 +59,20 @@ def write_datbox(
                     "this pylmgc90 version does not support datbox_path; "
                     "a Project is required for safe subprocess export"
                 )
-            subprocess.run(
-                [sys.executable, "-c", emit_pre(project)],
-                cwd=out,
-                check=True,
-                text=True,
-                capture_output=True,
-            )
+            
+            import shutil
+            import tempfile
+            with tempfile.TemporaryDirectory(prefix="lmgc90_datbox_") as tmp:
+                subprocess.run(
+                    [sys.executable, "-c", emit_pre(project)],
+                    cwd=tmp, check=True, text=True, capture_output=True,
+                )
+                produced = Path(tmp) / "DATBOX"
+                if not produced.is_dir():
+                    raise DatboxError("pre.py did not produce a DATBOX directory")
+                if out.exists():
+                    shutil.rmtree(out)
+                shutil.copytree(produced, out)
     except DatboxError:
         raise
     except Exception as exc:
