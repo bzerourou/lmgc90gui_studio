@@ -437,6 +437,7 @@ class NumpyGranulo:
             group_name=config.group_name,
         )
         config.population_id = pop.population_id
+        config.backend = "numpy"
         return GranuloResult(pop, n, placed, attempts)
 
     def _sample(self, rng, n, cfg: GranuloConfig, radii) -> np.ndarray:
