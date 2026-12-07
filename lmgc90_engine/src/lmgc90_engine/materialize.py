@@ -55,6 +55,7 @@ class MaterializedScene:
     body_by_avatar_id: dict[str, Any] = field(default_factory=dict)
     bodies_by_population_id: dict[str, list[Any]] = field(default_factory=dict)
     law_by_name: dict[str, Any] = field(default_factory=dict)
+    extra_bodies_by_avatar_id: dict[str, list[Any]] = field(default_factory=dict)
 
     dimension: int = 2
     project_name: str = "untitled"
@@ -114,6 +115,7 @@ def materialize_project(project: Project) -> MaterializedScene:
             # keep primary id → first body for DOF targeting if needed
             if many:
                 scene.body_by_avatar_id[av.avatar_id] = many[0]
+                scene.extra_bodies_by_avatar_id[av.avatar_id] = list(many)
             continue
         body = build_avatar(
             av,
@@ -169,18 +171,18 @@ def materialize_project(project: Project) -> MaterializedScene:
                     for g in names
                 ]
             elif tt == "avatar":
-                body = _body_for_avatar_target(scene, str(tv))
-                if body is None:
+                bodies_t = _bodies_for_avatar_target(scene, str(tv))
+                if not bodies_t:
                     raise MaterializationError(
                         f"Post-processing target avatar_id={tv!r} is not in the scene"
                     )
-                kwargs["rigid_set"] = [body]
+                kwargs["rigid_set"] = bodies_t
             elif name_u in ("TORQUE EVOLUTION", "BODY TRACKING") or tt in ("group", "rigid_set"):
                 if isinstance(tv, str):
                     kwargs["rigid_set"] = _bodies_for_group(project, scene, tv)
                 elif isinstance(tv, (list, tuple)):
                     kwargs["rigid_set"] = [
-                        scene.body_by_avatar_id[a]
+                        body
                         for a in tv
                         if a in scene.body_by_avatar_id
                     ]
@@ -193,17 +195,22 @@ def materialize_project(project: Project) -> MaterializedScene:
 
     return scene
 
+def _bodies_for_avatar_target(scene, target: str) -> list:
+    if parse_particle_id(target) is not None:
+        body = _body_for_avatar_target(scene, target)
+        return [] if body is None else [body]
+    many = getattr(scene, "extra_bodies_by_avatar_id", {}).get(target)
+    if many:
+        return list(many)
+    body = scene.body_by_avatar_id.get(target)
+    return [] if body is None else [body]
 
 def _bodies_for_group(project, scene, group_name: str) -> list:
     avatar_ids = project.avatar_groups.get(group_name, []) or []
     population_ids = project.population_groups.get(group_name, []) or []
-    bodies = [
-        scene.body_by_avatar_id[avatar_id]
-        for avatar_id in avatar_ids
-        if avatar_id in scene.body_by_avatar_id
-    ]
-    for population_id in population_ids:
-        bodies.extend(scene.bodies_by_population_id.get(population_id, []))
+    bodies = []
+    for av_id in avatar_ids:
+        bodies.extend(_bodies_for_avatar_target(scene, av_id))
     return bodies
 
 
@@ -398,14 +405,12 @@ def _make_see(pre, rule: VisibilityRule, *, behavior: Any = None) -> Any:
 
 def _apply_dof(project: Project, scene: MaterializedScene, op) -> None:
     """Apply one DOFOperation onto the corresponding live body(ies)."""
-    targets: list[Any] = []
-    if op.target_type == "avatar":
-        body = _body_for_avatar_target(scene, str(op.target_value))
-        if body is None:
+    targets = _bodies_for_avatar_target(scene, str(op.target_value))
+    if not targets:
             raise MaterializationError(
                 f"DOF target avatar_id={op.target_value!r} not in scene"
             )
-        targets = [body]
+    
     elif op.target_type == "group":
         targets = _bodies_for_group(project, scene, str(op.target_value))
         if not targets:
