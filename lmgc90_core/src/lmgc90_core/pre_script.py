@@ -154,6 +154,7 @@ def emit_pre(project: Project, *, use_loop: bool = False) -> str:
     if project.populations:
         L("# --- particle populations ---")
         if any(
+
             _uses_deposit_script(population_configs.get(pop.population_id))
             for pop in project.populations
         ):
@@ -1055,7 +1056,9 @@ def _emit_population(
     lines = [
         f"# population {pop.population_id!r}  n={len(pop)}  {pop.avatar_type.value!r}",
     ]
+
     if _uses_deposit_script(config):
+
         prefix = f"_granulo_{ident}"
         radii_in = f"{prefix}_radii"
         lines.append(_emit_granulo_radii(config, variable=radii_in))
