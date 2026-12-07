@@ -34,6 +34,7 @@ from .validate import (
     validate_avatar, validate_contact_law, validate_material, validate_model,
     validate_visibility,
 )
+from .ids import parse_particle_id
 
 Entity = Union[
     Material, Model, Avatar, ParticlePopulation, ContactLaw,
@@ -296,12 +297,23 @@ class Project:
     def remove_group(self, name: str) -> None:
         if name not in self.avatar_groups and name not in self.population_groups:
             return
+        refs = [
+            r for r in self._target_references(set(), {name})
+        ]
+        self._ensure_unreferenced("group", name, refs)
         self._run(RemoveGroup(name))
 
     def remove_avatar(self, avatar_id: str) -> Avatar:
         av = self.avatar(avatar_id)
         self._ensure_unreferenced(
             "avatar", avatar_id, self._avatar_references(avatar_id),
+        )
+        # les DOF sont nettoyés par RemoveAvatar ; le post-pro, non
+        self._ensure_unreferenced(
+            "avatar", avatar_id,
+            self._target_references(
+                {avatar_id}, self._emptied_groups(avatar_id), include_dof=False,
+            ),
         )
         self._run(RemoveAvatar(av))
         return av
@@ -326,6 +338,12 @@ class Project:
 
     def remove_population(self, population_id: str) -> ParticlePopulation:
         population = self.population(population_id)
+        self._ensure_unreferenced(
+            "population", population_id,
+            self._target_references(
+                {population_id}, self._emptied_groups(population_id),
+            ),
+        )
         self._run(RemovePopulation(population_id, population=population))
         return population
 
@@ -1129,3 +1147,38 @@ class Project:
 
     def _drop_loop(self, loop_id: str) -> None:
         self.loops[:] = [lp for lp in self.loops if lp.loop_id != loop_id]
+
+    
+    def _target_references(
+        self, member_ids: set[str], group_names: set[str] = frozenset(),
+        *, include_dof: bool = True,
+    ) -> list[str]:
+        def hits(value) -> bool:
+            if value is None:
+                return False
+            value = str(value)
+            particle = parse_particle_id(value)
+            return (
+                value in member_ids or value in group_names
+                or (particle is not None and particle[0] in member_ids)
+            )
+
+        refs = []
+        for i, cmd in enumerate(self.postpro):
+            values = (
+                cmd.target_value if isinstance(cmd.target_value, (list, tuple))
+                else [cmd.target_value]
+            )
+            if any(hits(v) for v in values):
+                refs.append(f"post-processing command {i} ({cmd.name})")
+        if include_dof:
+            for i, op in enumerate(self.operations):
+                if op.target_type in ("avatar", "group") and hits(op.target_value):
+                    refs.append(f"DOF operation {i} ({op.operation_type})")
+        return refs
+
+    def _emptied_groups(self, member_id: str) -> set[str]:
+        return {
+            name for name, ids in self.avatar_groups.items()
+            if ids and set(ids) <= {member_id}
+        }
