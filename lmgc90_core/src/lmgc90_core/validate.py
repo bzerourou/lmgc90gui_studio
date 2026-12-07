@@ -147,9 +147,10 @@ def _check_geometry(avatar: Avatar, dim: int) -> None:
         elif not avatar.vertices or len(avatar.vertices) < 4:
             raise ValidationError("at least 4 vertices for custom polyhedron")
     elif atype == AvatarType.ROUGH_WALL_3D:
-        if any(k not in wp for k in ("lx", "ly")):
-            raise ValidationError("lx and ly required for roughWall3D")
-        _need_radius(avatar, "roughWall3D")
+        if any(k not in wp for k in ("lx", "ly", "lz")):
+            raise ValidationError("lx, ly and lz required for roughWall3D")
+        if min(wp["lx"], wp["ly"], wp["lz"]) <= 0:
+            raise ValidationError("lx, ly and lz must be positive")
     elif atype == AvatarType.GRANULO_ROUGH_WALL_3D:
         if any(k not in wp for k in ("lx", "ly", "rmin", "rmax")):
             raise ValidationError("lx, ly, rmin, rmax required for granuloRoughWall3D")
