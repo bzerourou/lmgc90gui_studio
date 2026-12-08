@@ -556,8 +556,7 @@ En cas d'erreur, la boîte liste toutes les anomalies et le dialogue reste ouver
 8. Les détecteurs 2D et 3D ainsi que leurs raccourcis sont grisés selon la dimension du modèle et l'activation de la macro globale.
 9. **Résumé de l'onglet Compute** (`_update_chipy_summary`) : il liste encore `ALpALp`, `PT2Dx`, `PT3Dx` et `NODES`. À remplacer par la liste officielle.
 10. **Liste `Norme`** : l'onglet Compute propose `Maxm `, tandis que `calculs.md` documente `Maxim`.
-11. **Test d'intégration** : `test_chipy_script_enables_detectors_required_by_demo_visibility` attend `mhyp = 3`, `RBDY3_NewStep()` et `SetDimension(2)`, ce qui diffère de la sortie du générateur fourni (`mhyp = 0` en 3D, `SetDimension(dim, mhyp)`, boucle `IncrementStep`/`ComputeFreeVelocity`). Tests ou générateur sont à réaligner.
-12. **Clés `chipy_options` d'anciennes préférences** : le dialogue ne reprend que les clés connues de `DEFAULTS` ; `use_mecaMAIL` / `use_therMAIL` / `use_poroMAIL` (anciens noms) sont migrées vers `…MAILx`.
+11. **Clés `chipy_options` d'anciennes préférences** : le dialogue ne reprend que les clés connues de `DEFAULTS` ; `use_mecaMAIL` / `use_therMAIL` / `use_poroMAIL` (anciens noms) sont migrées vers `…MAILx`.
 
 ---
 

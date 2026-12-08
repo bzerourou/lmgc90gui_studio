@@ -14,7 +14,9 @@ from .types import (
     AvatarType, RIGID_AVATARS_2D, RIGID_AVATARS_3D, STUDIO_ONLY_KEYS,
     material_type_name,
 )
+import re
 
+_IDENT_RE = re.compile(r"[^0-9A-Za-z_]")
 
 def emit_pre(project: Project, *, use_loop: bool = False) -> str:
     w: list[str] = []
@@ -29,6 +31,7 @@ def emit_pre(project: Project, *, use_loop: bool = False) -> str:
     L("from pylmgc90 import pre")
     L("import importlib.resources")
     L("import numpy as np")
+    L("import math")
     L()
     from .numpy_compat import PRE_PY_CROSS_PATCH
     for line in PRE_PY_CROSS_PATCH.strip("\n").splitlines():
@@ -256,15 +259,16 @@ def _uses_deposit_script(config) -> bool:
 
 
 def _ident(avatar_id: str) -> str:
+    """Identifiant Python lisible ; un suffixe de hash n'est ajouté que si
+    la valeur a dû être modifiée (évite les collisions)."""
     value = str(avatar_id)
-    prefix = "".join(
-        char if char.isascii() and (char.isalnum() or char == "_") else "_"
-        for char in value
-    )[:32]
-    if not prefix or prefix[0].isdigit():
-        prefix = f"id_{prefix}"
-    digest = hashlib.sha256(value.encode("utf-8")).hexdigest()
-    return f"{prefix}_{digest}"
+    safe = _IDENT_RE.sub("_", value)
+    if not safe or safe[0].isdigit():
+        safe = f"id_{safe}"
+    if safe != value:
+        digest = hashlib.sha1(value.encode("utf-8")).hexdigest()[:8]
+        safe = f"{safe}_{digest}"
+    return safe
 
 
 def _material_ref(name: str) -> str:
@@ -1000,12 +1004,15 @@ def _emit_contactors(av: Avatar, *, body_ref: str | None = None) -> list[str]:
 
         kwargs = []
         for key, value in options.items():
-            if isinstance(value, _GeneratedExpression):
-                value_source = value.source
+            value_source = (
+                value.source if isinstance(value, _GeneratedExpression)
+                else repr(value)
+            )
+            if key.isidentifier() and not keyword.iskeyword(key):
+                kwargs.append(f"{key}={value_source}")
             else:
-                value_source = repr(value)
-            kwargs.append(f"{key!r}: {value_source}")
-        extra = ", **{" + ", ".join(kwargs) + "}" if kwargs else ""
+                kwargs.append(f"**{{{key!r}: {value_source}}}")
+        extra = ", " + ", ".join(kwargs) if kwargs else ""
         color = contactor.get("color", av.color)
         shift_arg = f", shift={shift!r}" if shift is not None else ""
         lines.append(

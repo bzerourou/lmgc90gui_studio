@@ -979,6 +979,8 @@ class ComputeScriptGenerator:
         # ── 8. Boucle(s) de calcul ────────────────────────────────────────────
         if use_multi:
             w('# ── Boucle multi-pas ────────────────────────────────────\n')
+            if use_stop:
+                w('_stop_criterion_reached = False\n')
             w('for _phase, _dt in enumerate(dt_sequence):\n')
             w('    chipy.TimeEvolution_SetTimeStep(_dt)\n')
             w("    chipy.utilities_logMes(f'PHASE {_phase + 1} / {len(dt_sequence)} - dt = {_dt}')\n")
@@ -1176,6 +1178,8 @@ class ComputeScriptGenerator:
             w(ind + '    if _crit < stop_tol:\n')
             w(ind + "        chipy.utilities_logMes(\n")
             w(ind + "            f'Critere atteint a k={k} : {_crit:.4e} < {stop_tol:.2e}')\n")
+            if use_multi:
+                w(ind + '        _stop_criterion_reached = True\n')
             w(ind + '        break\n')
             w('\n')
 
@@ -1229,6 +1233,10 @@ class ComputeScriptGenerator:
                 L('chipy.WriteDisplayFiles(freq_display)')
             L('chipy.WritePostproFiles()')
             w('\n')
+
+        if use_multi and use_stop:
+            w('    if _stop_criterion_reached:\n')
+            w('        break\n\n')
 
         _set_after = [
             entry for entry in p.get('set_entries', [])

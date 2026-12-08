@@ -60,6 +60,42 @@ def test_set_actions_are_generated_at_the_selected_times():
     ast.parse(script)
 
 
+def test_multi_step_stop_criterion_exits_phases_and_at_k_restarts_each_phase():
+    project = Project(name="multi_step_stop", dimension=2)
+    script = ComputeScriptGenerator(project).generate_string({
+        "use_mecaMAILx": False,
+        "use_multi_step": True,
+        "multi_step_nb": 2,
+        "multi_step_sizes": "1e-3, 5e-4",
+        "use_stop_crit": True,
+        "stop_crit_freq": 1,
+        "set_entries": [{
+            "func": "SetThetaIntegrator",
+            "args": "theta",
+            "step_mode": "at_k",
+            "step_val": 0,
+        }],
+    })
+
+    phase_loop = script.index("for _phase, _dt in enumerate(dt_sequence):")
+    step_loop = script.index(
+        "    for k in range(steps_per_phase):", phase_loop,
+    )
+    at_k_action = script.index(
+        "        if k == 0:\n            chipy.SetThetaIntegrator(theta)",
+        step_loop,
+    )
+    stop_flag = script.index("                _stop_criterion_reached = True")
+    inner_break = script.index("                break", stop_flag)
+    outer_break = script.index(
+        "    if _stop_criterion_reached:\n        break", inner_break,
+    )
+
+    assert script.count("_stop_criterion_reached = False") == 1
+    assert phase_loop < step_loop < at_k_action < stop_flag < inner_break < outer_break
+    ast.parse(script)
+
+
 @pytest.mark.parametrize(
     "entry, message",
     [

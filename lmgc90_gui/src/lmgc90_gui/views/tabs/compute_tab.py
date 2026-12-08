@@ -14,7 +14,7 @@ from .base_tab import BaseTab
 
 
 def create_compute_tab(parent=None):
-    from PyQt6.QtCore import Qt
+    from PyQt6.QtCore import Qt, pyqtSlot
     from PyQt6.QtWidgets import (
         QCheckBox, QComboBox, QFileDialog, QFormLayout, QGroupBox,
         QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton,
@@ -26,6 +26,8 @@ def create_compute_tab(parent=None):
             super().__init__(parent)
             self._runner = None
             self._log_dialog = None
+            self._last_prepare_paths = {}
+            self._run_active = False
 
             root = QVBoxLayout(self)
             root.setContentsMargins(4, 4, 4, 4)
@@ -143,7 +145,7 @@ def create_compute_tab(parent=None):
             for b, slot in (
                 (self.btn_from_prefs, self._load_from_prefs),
                 (self.btn_to_prefs, self._save_to_prefs),
-                (self.btn_prepare, self._prepare),
+                (self.btn_prepare, lambda: self._prepare()),
                 (self.btn_run, self._run),
                 (self.btn_stop, self._stop),
             ):
@@ -374,17 +376,22 @@ def create_compute_tab(parent=None):
             return Path(path)
 
         # ------------------------------------------------------------------ prepare / run
-        def _prepare(self) -> None:
+        def _prepare(self, silent: bool = False) -> bool:
             if self.controller is None:
-                return
+                return False
             work = self._work_dir()
             if work is None:
-                return
+                return False
             try:
                 params = self.get_parameters()
             except Exception as e:
-                QMessageBox.warning(self, "Compute", f"Invalid parameters : {e}")
-                return
+                message = f"Invalid parameters : {e}"
+                self.status_lbl.setText("Failed to prepare.")
+                self.log_view.append(message)
+                self.controller.journal.warning(message)
+                if not silent:
+                    QMessageBox.warning(self, "Compute", message)
+                return False
             # push into prefs so prepare_run_directory / workers see them
             self._save_to_prefs()
             self.status_lbl.setText("Preparing…")
@@ -401,33 +408,47 @@ def create_compute_tab(parent=None):
                     self.controller.materialize(force=True)
                     db = self.controller.write_datbox(work / "DATBOX")
                     paths["datbox"] = str(db)
+                self._last_prepare_paths = paths
                 self.log_view.append("Written:\n  " + "\n  ".join(f"{k}: {v}" for k, v in paths.items()))
                 self.status_lbl.setText("Scripts / DATBOX ready.")
-                QMessageBox.information(
-                    self, "Prepare",
-                    "Written:\n" + "\n".join(f"  {k}: {v}" for k, v in paths.items()),
-                )
+                if not silent:
+                    QMessageBox.information(
+                        self, "Prepare",
+                        "Written:\n" + "\n".join(f"  {k}: {v}" for k, v in paths.items()),
+                    )
+                return True
             except Exception as exc:
                 self.controller.journal.exception("compute prepare", exc)
                 self.status_lbl.setText("Failed to prepare.")
-                QMessageBox.critical(self, "Prepare", str(exc))
+                if not silent:
+                    QMessageBox.critical(self, "Prepare", str(exc))
+                return False
 
         def _run(self) -> None:
-            if self.controller is None:
+            if self.controller is None or self._run_active:
                 return
+            self._run_active = True
             work = self._work_dir()
             if work is None:
+                self._run_active = False
                 return
-            if not (work / "command.py").is_file():
-                r = QMessageBox.question(
-                    self, "Compute",
-                    f"No command.py in\n{work}\n\nPrepare now?",
-                )
-                if r != QMessageBox.StandardButton.Yes:
-                    return
-                self._prepare()
-                if not (work / "command.py").is_file():
-                    return
+            if not self._prepare(silent=True):
+                self._run_active = False
+                return
+            command_path = work / "command.py"
+            prepared_command = self._last_prepare_paths.get("command")
+            if (
+                not prepared_command
+                or Path(prepared_command).resolve() != command_path.resolve()
+                or not command_path.is_file()
+            ):
+                message = f"Fresh command.py was not prepared in {work}"
+                self.controller.journal.error(message)
+                self.log_view.append(f"ERROR: {message}")
+                self.status_lbl.setText("Failed to prepare.")
+                QMessageBox.critical(self, "Prepare", message)
+                self._run_active = False
+                return
 
             datbox = work / "DATBOX"
             if not datbox.is_dir():
@@ -439,6 +460,7 @@ def create_compute_tab(parent=None):
                 self.log_view.append(f"WARNING: {message}")
                 self.status_lbl.setText("DATBOX missing.")
                 QMessageBox.warning(self, "Compute", message)
+                self._run_active = False
                 return
 
             if self.controller.prefs.confirm_run:
@@ -448,6 +470,7 @@ def create_compute_tab(parent=None):
                     f"{self.controller.prefs.python_executable} command.py",
                 )
                 if r != QMessageBox.StandardButton.Yes:
+                    self._run_active = False
                     return
 
             from ...workers.compute_worker import create_compute_worker
@@ -465,30 +488,44 @@ def create_compute_tab(parent=None):
             )
             self._runner = runner
 
-            def on_line(line: str):
-                self.log_view.append(line)
-                self.controller.journal.info(line)
-
-            def on_finished(rc: int):
-                self.btn_run.setEnabled(True)
-                self.btn_stop.setEnabled(False)
-                self.status_lbl.setText(f"Finished (rc={rc})")
-                self.log_view.append(f"— finished rc={rc}")
-                self.controller.journal.info(f"Computation finished rc={rc}")
-
-            def on_failed(msg: str):
+            runner.worker.line_out.connect(self._on_compute_line)
+            runner.worker.finished.connect(self._on_compute_finished)
+            runner.worker.failed.connect(self._on_compute_failed)
+            try:
+                runner.start()
+            except Exception as exc:
+                self._run_active = False
                 self.btn_run.setEnabled(True)
                 self.btn_stop.setEnabled(False)
                 self.status_lbl.setText("Failed")
-                self.log_view.append(f"ERROR: {msg}")
-                self.controller.journal.error(msg)
-                QMessageBox.critical(self, "Compute", msg)
-
-            runner.worker.line_out.connect(on_line)
-            runner.worker.finished.connect(on_finished)
-            runner.worker.failed.connect(on_failed)
-            runner.start()
+                self.controller.journal.exception("compute start", exc)
+                QMessageBox.critical(self, "Compute", str(exc))
+                return
             self.controller.journal.info(f"Starting computation in {work}")
+
+        @pyqtSlot(str)
+        def _on_compute_line(self, line: str) -> None:
+            self.log_view.append(line)
+            self.controller.journal.info(line)
+
+        @pyqtSlot(int)
+        def _on_compute_finished(self, rc: int) -> None:
+            self._run_active = False
+            self.btn_run.setEnabled(True)
+            self.btn_stop.setEnabled(False)
+            self.status_lbl.setText(f"Finished (rc={rc})")
+            self.log_view.append(f"— finished rc={rc}")
+            self.controller.journal.info(f"Computation finished rc={rc}")
+
+        @pyqtSlot(str)
+        def _on_compute_failed(self, msg: str) -> None:
+            self._run_active = False
+            self.btn_run.setEnabled(True)
+            self.btn_stop.setEnabled(False)
+            self.status_lbl.setText("Failed")
+            self.log_view.append(f"ERROR: {msg}")
+            self.controller.journal.error(msg)
+            QMessageBox.critical(self, "Compute", msg)
 
         def _stop(self) -> None:
             if self._runner is not None:

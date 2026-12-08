@@ -549,8 +549,7 @@ Relevant for computation:
 8. **`_on_3d_toggled`** only greys out old boxes (`DKDKx`, `DKJCx`, `DKKDx`, `PLPLx`, `CLALp`, `SPSPx`…). New detectors are not disabled by dimension; auto-detection compensates.
 9. **Compute tab summary** (`_update_chipy_summary`): still lists `ALpALp`, `PT2Dx`, `PT3Dx` and `NODES`. Should be replaced by the official list.
 10. **`Norm` list:** the Compute tab offers `Maxm `, while this page documents `Maxim`.
-11. **Integration test:** `test_chipy_script_enables_detectors_required_by_demo_visibility` expects `mhyp = 3`, `RBDY3_NewStep()` and `SetDimension(2)`, which differs from the supplied generator output (`mhyp = 0` in 3D, `SetDimension(dim, mhyp)`, `IncrementStep`/`ComputeFreeVelocity` loop). Tests or generator need realignment.
-12. **Old preference `chipy_options` keys:** the dialog only reloads keys known in `DEFAULTS`; `use_mecaMAIL` / `use_therMAIL` / `use_poroMAIL` (old names) are migrated to `…MAILx`.
+11. **Old preference `chipy_options` keys:** the dialog only reloads keys known in `DEFAULTS`; `use_mecaMAIL` / `use_therMAIL` / `use_poroMAIL` (old names) are migrated to `…MAILx`.
 
 ---
 

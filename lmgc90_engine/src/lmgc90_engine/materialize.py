@@ -405,12 +405,12 @@ def _make_see(pre, rule: VisibilityRule, *, behavior: Any = None) -> Any:
 
 def _apply_dof(project: Project, scene: MaterializedScene, op) -> None:
     """Apply one DOFOperation onto the corresponding live body(ies)."""
-    targets = _bodies_for_avatar_target(scene, str(op.target_value))
-    if not targets:
+    if op.target_type == "avatar":
+        targets = _bodies_for_avatar_target(scene, str(op.target_value))
+        if not targets:
             raise MaterializationError(
                 f"DOF target avatar_id={op.target_value!r} not in scene"
             )
-    
     elif op.target_type == "group":
         targets = _bodies_for_group(project, scene, str(op.target_value))
         if not targets:
@@ -418,6 +418,7 @@ def _apply_dof(project: Project, scene: MaterializedScene, op) -> None:
                 f"DOF target group {op.target_value!r} has no avatars in the scene"
             )
     elif op.target_type == "color":
+        targets = []
         color = str(op.target_value)
         for avatar in project.avatars:
             has_color = avatar.color == color or any(

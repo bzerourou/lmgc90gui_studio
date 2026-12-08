@@ -544,8 +544,10 @@ def test_chipy_script_enables_detectors_required_by_demo_visibility():
     project_3d = Project(name="sphere_stack", dimension=3)
     sphere_stack(project_3d)
     script_3d = project_3d.to_chipy_script(use_SelectProx_macro=False)
-    assert "mhyp   = 3" in script_3d
-    assert "chipy.RBDY3_NewStep()" in script_3d
+    assert "mhyp   = 0" in script_3d
+    assert "chipy.SetDimension(dim, mhyp)" in script_3d
+    assert "chipy.ComputeFreeVelocity()" in script_3d
+    assert "chipy.RBDY3_NewStep()" not in script_3d
     assert "chipy.SPSPx_SelectProxTactors()" in script_3d
     assert "chipy.SPPLx_SelectProxTactors()" in script_3d
     assert "chipy.DKDKx_SelectProxTactors()" not in script_3d
@@ -554,7 +556,7 @@ def test_chipy_script_enables_detectors_required_by_demo_visibility():
         use_SelectProx_macro=False,
         use_SPPLx=False,
     )
-    assert "chipy.SPPLx_SelectProxTactors()" not in overridden
+    assert "chipy.SPPLx_SelectProxTactors()" in overridden
 
 
 def test_equivalent_matches_factory():
@@ -569,8 +571,11 @@ def test_equivalent_matches_factory():
 def test_chipy_and_sbatch():
     p = Project(name="job", dimension=2)
     chipy = p.to_chipy_script(dt=1e-4, nb_steps=10)
-    assert "chipy.SetDimension(2)" in chipy
-    assert "chipy.RBDY2_LoadTactors()" in chipy
+    assert "chipy.SetDimension(dim, mhyp)" in chipy
+    assert "chipy.ReadDatbox(deformable=False)" in chipy
+    assert "chipy.RBDY2_LoadTactors()" not in chipy
+    assert "chipy.LoadTactors()" not in chipy
+    assert "chipy.ReadIni()" not in chipy
     bat = p.sbatch(partition="cpu", time="01:00:00")
     assert bat.startswith("#!/bin/bash")
     assert "#SBATCH --partition=cpu" in bat

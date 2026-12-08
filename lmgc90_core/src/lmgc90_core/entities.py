@@ -475,6 +475,7 @@ class GranuloConfig:
     distribution_type: str = "granulo_Random"
     distribution_params: dict[str, Any] = field(default_factory=dict)
     distribution_file: Optional[str] = None
+    backend: str = "numpy"  # "numpy" or "pylmgc"
     generation_id: str = field(default_factory=new_generation_id)
 
     def to_dict(self) -> dict:
@@ -498,6 +499,7 @@ class GranuloConfig:
             "distribution_type": self.distribution_type,
             "distribution_params": dict(self.distribution_params),
             "distribution_file": self.distribution_file,
+            "backend": self.backend,
         }
         if self.radii is not None and not self.create_avatars:
             d["radii"] = list(self.radii)
@@ -532,4 +534,5 @@ class GranuloConfig:
             distribution_params=dict(data.get("distribution_params") or {}),
             distribution_file=data.get("distribution_file"),
             generation_id=data.get("generation_id") or new_generation_id(),
+            backend=data.get("backend", "numpy"),
         )

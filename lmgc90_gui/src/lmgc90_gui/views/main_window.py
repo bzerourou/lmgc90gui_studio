@@ -14,7 +14,7 @@ def create_main_window(controller: Optional[ProjectController] = None):
     if not qt_available():
         raise ImportError("PyQt6 required (pip install lmgc90-gui[qt])")
 
-    from PyQt6.QtCore import Qt
+    from PyQt6.QtCore import Qt, pyqtSlot
     from PyQt6.QtGui import QAction, QKeySequence
     from PyQt6.QtWidgets import (
         QDockWidget, QFileDialog, QMainWindow, QMessageBox, QStatusBar,
@@ -853,27 +853,30 @@ def create_main_window(controller: Optional[ProjectController] = None):
                 return
             self._datbox_runner = runner
 
-            def on_progress(msg: str):
-                self.statusBar().showMessage(msg)
-                self.controller.journal.info(msg)
-
-            def on_finished(paths: dict):
-                keys = ", ".join(paths.keys())
-                self.statusBar().showMessage(f"Done: {keys}", 5000)
-                self.controller.journal.info(f"Generation finished: {paths}")
-                self.controller.set_work_dir(path)
-                lines = "\n".join(f"{k}: {v}" for k, v in paths.items())
-                QMessageBox.information(self, "DATBOX / scripts", f"Written:\n{lines}")
-
-            def on_failed(msg: str):
-                self.controller.journal.error(msg)
-                QMessageBox.critical(self, "DATBOX", msg)
-                self.statusBar().showMessage("DATBOX failed", 4000)
-
-            runner.worker.progress.connect(on_progress)
-            runner.worker.finished.connect(on_finished)
-            runner.worker.failed.connect(on_failed)
+            runner.worker.progress.connect(self._on_datbox_progress)
+            runner.worker.finished.connect(self._on_datbox_finished)
+            runner.worker.failed.connect(self._on_datbox_failed)
             runner.start()
+
+        @pyqtSlot(str)
+        def _on_datbox_progress(self, msg: str) -> None:
+            self.statusBar().showMessage(msg)
+            self.controller.journal.info(msg)
+
+        @pyqtSlot(dict)
+        def _on_datbox_finished(self, paths: dict) -> None:
+            keys = ", ".join(paths.keys())
+            self.statusBar().showMessage(f"Done: {keys}", 5000)
+            self.controller.journal.info(f"Generation finished: {paths}")
+            self.controller.set_work_dir(Path(paths["pre"]).parent)
+            lines = "\n".join(f"{k}: {v}" for k, v in paths.items())
+            QMessageBox.information(self, "DATBOX / scripts", f"Written:\n{lines}")
+
+        @pyqtSlot(str)
+        def _on_datbox_failed(self, msg: str) -> None:
+            self.controller.journal.error(msg)
+            QMessageBox.critical(self, "DATBOX", msg)
+            self.statusBar().showMessage("DATBOX failed", 4000)
 
         def _show_tab(self, key: str) -> None:
             meta = self.all_tabs.get(key)
@@ -890,15 +893,11 @@ def create_main_window(controller: Optional[ProjectController] = None):
             self.tabs.setCurrentIndex(idx)
 
         def _on_run_computation(self) -> None:
-
             # Prefer dedicated Compute tab when available
-            try:
-                if hasattr(self, "compute_tab") and self.compute_tab is not None:
-                    self._show_tab("compute")
-                    self.compute_tab.run_computation()
-                    return
-            except Exception:
-                pass
+            if hasattr(self, "compute_tab") and self.compute_tab is not None:
+                self._show_tab("compute")
+                self.compute_tab.run_computation()
+                return
             from pathlib import Path as _P
             from ..dialogs.compute_log_dialog import create_compute_log_dialog
             from ..workers.compute_worker import create_compute_worker
@@ -940,26 +939,29 @@ def create_main_window(controller: Optional[ProjectController] = None):
             self._compute_runner = runner
             log.set_stop_callback(runner.stop)
 
-            def on_line(line: str):
-                log.append_line(line)
-                self.controller.journal.info(line)
-
-            def on_finished(rc: int):
-                log.mark_finished(rc)
-                self.controller.journal.info(f"Computation finished rc={rc}")
-                self.statusBar().showMessage(f"Computation finished (rc={rc})", 5000)
-
-            def on_failed(msg: str):
-                log.mark_failed(msg)
-                self.controller.journal.error(msg)
-                self.statusBar().showMessage("Computation failed", 4000)
-
-            runner.worker.line_out.connect(on_line)
-            runner.worker.finished.connect(on_finished)
-            runner.worker.failed.connect(on_failed)
+            runner.worker.line_out.connect(self._on_computation_line)
+            runner.worker.finished.connect(self._on_computation_finished)
+            runner.worker.failed.connect(self._on_computation_failed)
             log.show()
             self.controller.journal.info(f"Starting computation in {work}")
             runner.start()
+
+        @pyqtSlot(str)
+        def _on_computation_line(self, line: str) -> None:
+            self._compute_log.append_line(line)
+            self.controller.journal.info(line)
+
+        @pyqtSlot(int)
+        def _on_computation_finished(self, rc: int) -> None:
+            self._compute_log.mark_finished(rc)
+            self.controller.journal.info(f"Computation finished rc={rc}")
+            self.statusBar().showMessage(f"Computation finished (rc={rc})", 5000)
+
+        @pyqtSlot(str)
+        def _on_computation_failed(self, msg: str) -> None:
+            self._compute_log.mark_failed(msg)
+            self.controller.journal.error(msg)
+            self.statusBar().showMessage("Computation failed", 4000)
 
 
     return MainWindow(controller)

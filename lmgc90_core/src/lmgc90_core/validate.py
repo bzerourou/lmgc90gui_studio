@@ -152,8 +152,8 @@ def _check_geometry(avatar: Avatar, dim: int) -> None:
         if min(wp["lx"], wp["ly"], wp["lz"]) <= 0:
             raise ValidationError("lx, ly and lz must be positive")
     elif atype == AvatarType.GRANULO_ROUGH_WALL_3D:
-        if any(k not in wp for k in ("lx", "ly", "rmin", "rmax")):
-            raise ValidationError("lx, ly, rmin, rmax required for granuloRoughWall3D")
+        if any(k not in wp for k in ("lx", "ly", "lz", "rmin", "rmax")):
+            raise ValidationError("lx, ly, lz, rmin, rmax required for granuloRoughWall3D")
 
 
 def validate_contact_law(law: ContactLaw) -> None:
