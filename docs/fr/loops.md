@@ -8,7 +8,7 @@ L’onglet **Loops** clone un avatar modèle et répartit ses copies selon une g
 
 1. Créez un avatar dans **Avatars** avec son matériau, son modèle, sa couleur et ses paramètres géométriques.
 2. Vérifiez sa position initiale : elle sert de base au clonage.
-3. Ouvrez **Onglets → Ouvrir → Loops** (`Ctrl+4`).
+3. Ouvrez **Onglets → Open tab… → Loops** (`Ctrl+4`).
 
 ## Définir la génération
 
@@ -23,7 +23,7 @@ L’onglet **Loops** clone un avatar modèle et répartit ses copies selon une g
 5. En 3D, renseignez les offsets X, Y et Z nécessaires ; en 2D, l’offset Z n’a pas d’effet géométrique.
 6. Renseignez **Group** pour enregistrer les avatars générés dans un groupe.
 7. Cliquez sur **Apply loop**.
-8. Lisez la confirmation du nombre de corps créés et vérifiez le résultat dans **Avatars** ou le visualiseur 3D après **Rafraîchir la scène**.
+8. Lisez la confirmation du nombre de corps créés et vérifiez le résultat dans **Avatars** ou le visualiseur 3D après avoir cliqué sur **Refresh**.
 
 ## Supprimer une boucle
 

@@ -7,7 +7,7 @@ Les contacteurs définissent les formes par lesquelles un avatar participe aux d
 ## Ajouter un contacteur
 
 1. Créez d’abord l’avatar dans **Avatars**. Un avatar vide ou maillé est un cas courant, mais les corps rigides peuvent aussi recevoir des contacteurs compatibles supplémentaires.
-2. Ouvrez **Onglets → Ouvrir → Contactors**.
+2. Ouvrez **Onglets → Open tab… → Contactors**.
 3. Dans **Select avatar**, choisissez le corps à modifier.
 4. Dans **Shape**, choisissez l’une des formes proposées. La liste dépend du type d’avatar et de la dimension du projet ; n’utilisez pas un contacteur d’une autre dimension.
 5. Saisissez **Color**. Le code de couleur identifie le contacteur dans les tables de visibilité ; utilisez le même code dans les deux endroits.

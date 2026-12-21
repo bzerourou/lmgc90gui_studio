@@ -6,7 +6,7 @@ Une loi de contact décrit la réponse mécanique d’une paire de contacteurs. 
 
 ## Créer une loi
 
-1. Ouvrez **Onglets → Ouvrir → Contact** (`Ctrl+7`).
+1. Ouvrez **Onglets → Open tab… → Contact** (`Ctrl+7`).
 2. Saisissez **Name** (maximum cinq caractères) ou gardez la proposition disponible.
 3. Sélectionnez **Law type**.
 4. Complétez les champs de **Parameters**. Ils changent selon la loi sélectionnée.

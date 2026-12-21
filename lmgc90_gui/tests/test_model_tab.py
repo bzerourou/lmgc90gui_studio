@@ -63,8 +63,8 @@ def test_model_tab_collects_element_options_and_keeps_unknown_options():
 
     controller.add_model(model)
     script = controller.emit_pre_script()
-    assert "kinematic='large'" in script
-    assert "custom_flag='enabled'" in script
+    assert "'kinematic': 'large'" in script
+    assert "'custom_flag': 'enabled'" in script
     tab._load_selected("FEMxx")
     assert tab.option_widgets["kinematic"].currentText() == "large"
     assert tab.advanced_options_edit.text() == "custom_flag='enabled'"
@@ -98,7 +98,10 @@ def test_model_tab_shows_physics_specific_finite_element_parameters():
     assert [
         tab.option_widgets["formulation"].itemText(index)
         for index in range(tab.option_widgets["formulation"].count())
-    ] == ["class"]
+    ] == list(
+        tab._model_schema["THERx"]["element_choices"]["T3xxx"]["formulation"]
+    )
+    assert tab.option_widgets["formulation"].currentText() == "class"
 
     tab.physics_combo.setCurrentText("POROx")
     tab.element_combo.setCurrentText("T33xx")

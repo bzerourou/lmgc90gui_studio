@@ -6,7 +6,7 @@ L’onglet **Post-pro** ajoute des commandes d’extraction au calcul. Il config
 
 ## Ajouter une commande
 
-1. Ouvrez **Onglets → Ouvrir → Post-pro**.
+1. Ouvrez **Onglets → Open tab… → Post-pro**.
 2. Choisissez une valeur de **Command** ou saisissez le nom d’une commande acceptée par votre installation LMGC90.
 3. Réglez **Step**, la fréquence d’écriture.
 4. Choisissez **Target type** : `global`, `avatar` ou `group`.

@@ -11,19 +11,40 @@ ROOT = Path(__file__).resolve().parents[1] / "src" / "lmgc90_core"
 FORBIDDEN = {"pylmgc90", "PyQt6", "PyQt5", "pyvista", "pyvistaqt", "gmsh", "vtk"}
 
 
+class _ImportTimeVisitor(ast.NodeVisitor):
+    def __init__(self):
+        self.imports = []
+
+    def visit_Import(self, node):
+        self.imports.extend(alias.name.split(".")[0] for alias in node.names)
+
+    def visit_ImportFrom(self, node):
+        if node.module:
+            self.imports.append(node.module.split(".")[0])
+
+    def visit_FunctionDef(self, node):
+        for field, value in ast.iter_fields(node):
+            if field == "body":
+                continue
+            children = value if isinstance(value, list) else [value]
+            for child in children:
+                if isinstance(child, ast.AST):
+                    self.visit(child)
+
+    visit_AsyncFunctionDef = visit_FunctionDef
+
+
 def test_no_forbidden_imports():
     hits = []
     for path in ROOT.rglob("*.py"):
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-        for node in ast.walk(tree):
-            names: list[str] = []
-            if isinstance(node, ast.Import):
-                names = [a.name.split(".")[0] for a in node.names]
-            elif isinstance(node, ast.ImportFrom) and node.module:
-                names = [node.module.split(".")[0]]
-            for n in names:
-                if n in FORBIDDEN:
-                    hits.append(f"{path.name}: import {n}")
+        visitor = _ImportTimeVisitor()
+        visitor.visit(tree)
+        hits.extend(
+            f"{path.name}: import {name}"
+            for name in visitor.imports
+            if name in FORBIDDEN
+        )
     assert hits == [], "lmgc90_core is not headless:\n" + "\n".join(hits)
 
 

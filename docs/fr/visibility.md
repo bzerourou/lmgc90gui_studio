@@ -9,7 +9,7 @@ Une table de visibilité (see-table) déclare une paire de contacteurs susceptib
 1. Créez d’abord les avatars et populations qui doivent interagir.
 2. Assurez-vous que leurs matériaux et modèles sont définis et, si nécessaire, que leurs contacteurs sont dans **Contactors**.
 3. Créez une loi dans **Contact**.
-4. Ouvrez **Onglets → Ouvrir → Visibility** (`Ctrl+8`).
+4. Ouvrez **Onglets → Open tab… → Visibility** (`Ctrl+8`).
 5. Dans **Corps candidat**, choisissez le type de corps mobile. Les choix suivent la dimension du projet et les types de corps présents.
 6. Choisissez **Shape candidat (mobile)** parmi les contacteurs réellement présents sur les avatars du projet.
 7. Choisissez **Color candidat**. Pour la forme sélectionnée, l’application propose les couleurs effectivement associées à ces contacteurs.

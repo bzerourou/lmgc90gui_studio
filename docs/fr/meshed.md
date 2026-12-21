@@ -4,7 +4,7 @@ L’assistant **Mesh déformable** guide la création d’un corps maillé et de
 
 ## Ouvrir l’assistant
 
-1. Ouvrez **Deformable** depuis **Onglets → Ouvrir** et cliquez **Ouvrir l’assistant MeshWizard…**, ou choisissez la commande dans **Tools**.
+1. Ouvrez **Deformable** depuis **Onglets → Open tab…** et cliquez **Ouvrir l’assistant MeshWizard…**, ou choisissez la commande dans **Tools**.
 2. Lisez l’introduction puis cliquez sur **Suivant**. **Retour** revient à la page précédente ; **Annuler** ferme l’assistant.
 
 ![](../captures/defor_page1.png)

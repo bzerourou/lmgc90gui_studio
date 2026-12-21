@@ -44,7 +44,6 @@ def create_about_dialog(parent=None):
 <tr><td>Ctrl+Z / Ctrl+Y</td><td>Undo / Redo</td></tr>
 <tr><td>F5</td><td>Run computation</td></tr>
 <tr><td>Ctrl+F5</td><td>Generate DATBOX / scripts</td></tr>
-<tr><td>F6</td><td>Refresh viewer</td></tr>
 <tr><td>F7</td><td>Application journal</td></tr>
 <tr><td>Ctrl+,</td><td>Preferences</td></tr>
 </table>

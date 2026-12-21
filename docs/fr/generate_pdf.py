@@ -20,11 +20,12 @@ from reportlab.platypus.flowables import Flowable
 from reportlab.lib.enums import TA_LEFT, TA_CENTER, TA_JUSTIFY
 
 # ══════════════════════════════════════════════════════════════════════════════
-#  la configuration de base du générateur PDF
+#  Chemins du générateur PDF
 # ══════════════════════════════════════════════════════════════════════════════
-MD_DIR       = Path("./")                     
-CAPTURES_DIR = Path("../captures")            
-OUT_PDF      = Path("LMGC90_GUI Studio_Documentation.pdf")
+DOCS_DIR = Path(__file__).resolve().parent
+MD_DIR = DOCS_DIR
+CAPTURES_DIR = DOCS_DIR.parent / "captures"
+OUT_PDF = DOCS_DIR / "LMGC90_GUI Studio_Documentation.pdf"
 # ══════════════════════════════════════════════════════════════════════════════
 
 MAX_IMG_W = 13.5 * cm
@@ -500,7 +501,7 @@ def on_page(canvas, doc):
     canvas.setFillColor(colors.white)
     canvas.setFont('Helvetica', 7.5)
     canvas.drawString(1.5*cm, 0.33*cm,
-                      "LMGC90_GUI Studio — Documentation officielle v0.8.0")
+                      "LMGC90_GUI Studio — Documentation officielle v0.8.1")
     canvas.drawRightString(w - 1.5*cm, 0.33*cm, f"Page {doc.page}")
     # top rule
     canvas.setStrokeColor(colors.HexColor('#1A3A5C'))
@@ -517,7 +518,7 @@ def build_cover():
     s.append(SP(0.5))
     s.append(P("Documentation Officielle", ST['cov_s']))
     s.append(SP(0.3))
-    s.append(P("Version 0.8.0", ST['cov_v']))
+    s.append(P("Version 0.8.1", ST['cov_v']))
     s.append(SP(1.0))
     s.append(P("© 2026 LMGC90_GUI Studio", ST['cov_v']))
     s.append(SP(0.3))
@@ -539,25 +540,30 @@ def build_cover():
 
 # ─── Table of contents ─────────────────────────────────────────────────────────
 CHAPTERS = [
-    ("1",  "Découverte de l’interface",        "interface.md"),
-    ("2",  "Organisation d'un projet",         "project_wizard.md"),
-    ("3",  "Exemples",                          "examples.md"),
-    ("4",  "Matériaux",                          "material_creation.md"),
-    ("5", "Variables dynamiques",               "dynam_variables.md"),
-    ("6",  "Modèles",                            "model_creation.md"),
-    ("7",  "Avatars — Corps rigides",            "avatar_creation.md"),
-    ("8",  "Avatar Vide",                        "empty_avatar.md"),
-    ("9",  "Boucles paramétriques",              "loops.md"),
-    ("10", "Boucles génériques",                  "for_loop.md"),
-    ("11", "Granulométrie",                      "granulometry.md"),
-    ("12", "Conditions aux limites (DOF)",       "dof.md"),
-    ("13", "Lois de contact",                    "contact_laws.md"),
-    ("14", "Assistant de maçonnerie",            "masonry.md"),
-    ("15", "Corps déformables (EF)",             "meshed.md"),
-    ("16", "Calcul (chipy)",                     "calculs.md"),
-    ("17", "Post-traitement",                    "postpro.md"),
-    ("18", "Visualisation",                      "visualisation.md"),
-    ("19", "Architecture & Guide développeur",   "dev.md"),
+    ("1", "Découverte de l’interface", "interface.md"),
+    ("2", "Organisation d’un projet", "project_wizard.md"),
+    ("3", "Bibliothèque d’exemples", "examples.md"),
+    ("4", "Créer un matériau", "material_creation.md"),
+    ("5", "Créer un modèle", "model_creation.md"),
+    ("6", "Créer et modifier un avatar", "avatar_creation.md"),
+    ("7", "Avatar vide", "empty_avatar.md"),
+    ("8", "Contacteurs", "contactors.md"),
+    ("9", "Groupes d’avatars", "groups.md"),
+    ("10", "Lois de contact", "contact_laws.md"),
+    ("11", "Tables de visibilité", "visibility.md"),
+    ("12", "Conditions aux limites et DOF", "dof.md"),
+    ("13", "Boucles géométriques", "loops.md"),
+    ("14", "Boucle paramétrique ForLoop", "for_loop.md"),
+    ("15", "Granulométrie et populations", "granulometry.md"),
+    ("16", "Assistant de corps déformable", "meshed.md"),
+    ("17", "Assistant de maçonnerie", "masonry.md"),
+    ("18", "Visualisation de la scène", "visualisation.md"),
+    ("19", "Post-traitement", "postpro.md"),
+    ("20", "Préparer et lancer un calcul", "calculs.md"),
+    ("21", "Variables dynamiques", "dynam_variables.md"),
+    ("22", "Populations de particules (référence technique)", "particle_population.md"),
+    ("23", "Architecture et guide développeur", "dev.md"),
+    ("24", "Diagrammes d’architecture", "LMGC90_GUI_diagrammes.md"),
 ]
 
 def build_toc():
@@ -594,7 +600,7 @@ def main():
         str(OUT_PDF), pagesize=A4,
         leftMargin=2*cm, rightMargin=2*cm,
         topMargin=2.4*cm, bottomMargin=1.8*cm,
-        title="LMGC90_GUI Studio — Documentation Officielle v0.8.0",
+        title="LMGC90_GUI Studio — Documentation Officielle v0.8.1",
         author="LMGC90_GUI Studio",
         subject="Documentation technique complète",
     )

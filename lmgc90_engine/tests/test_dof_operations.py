@@ -75,6 +75,36 @@ def test_materialized_dof_keeps_lmgc_parameters_and_filters_color():
     ]
 
 
+def test_materialized_color_dof_targets_all_expanded_avatar_bodies():
+    avatar = SimpleNamespace(
+        avatar_id="mesh_avatar",
+        color="REDxx",
+        contactors=[],
+    )
+    first_body = CapturingBody()
+    second_body = CapturingBody()
+    project = SimpleNamespace(avatars=[avatar])
+    scene = SimpleNamespace(
+        body_by_avatar_id={"mesh_avatar": first_body},
+        extra_bodies_by_avatar_id={
+            "mesh_avatar": [first_body, second_body],
+        },
+    )
+
+    _apply_dof(
+        project,
+        scene,
+        DOFOperation(
+            "imposeInitValue", "color", "REDxx",
+            {"component": 1, "value": 0.25},
+        ),
+    )
+
+    expected = [("imposeInitValue", {"component": 1, "value": 0.25})]
+    assert first_body.calls == expected
+    assert second_body.calls == expected
+
+
 def test_materialized_dof_resolves_particle_avatar_target():
     population = ParticlePopulation.create(
         avatar_type=AvatarType.RIGID_DISK,
@@ -101,3 +131,38 @@ def test_materialized_dof_resolves_particle_avatar_target():
     assert bodies[1].calls == [
         ("imposeInitValue", {"component": 1, "value": 0.25}),
     ]
+
+
+def test_materialized_group_dof_expands_population_members():
+    project = Project(name="dof_population_group", dimension=2)
+    project.add(pre.material(name="STEEL", materialType="RIGID", density=7800))
+    project.add(pre.model(
+        name="rigid", physics="MECAx", element="Rxx2D", dimension=2,
+    ))
+    population = ParticlePopulation.create(
+        avatar_type=AvatarType.RIGID_DISK,
+        material_name="STEEL",
+        model_name="rigid",
+        centers=[[0.0, 0.0], [1.0, 0.0]],
+        radii=[0.1, 0.1],
+        population_id="pop_group_test",
+        group_name="particles",
+    )
+    project.add(population)
+    bodies = [CapturingBody(), CapturingBody()]
+    scene = SimpleNamespace(
+        body_by_avatar_id={},
+        bodies_by_population_id={population.population_id: bodies},
+    )
+
+    _apply_dof(
+        project,
+        scene,
+        DOFOperation(
+            "imposeInitValue", "group", "particles",
+            {"component": 1, "value": 0.25},
+        ),
+    )
+
+    expected = [("imposeInitValue", {"component": 1, "value": 0.25})]
+    assert [body.calls for body in bodies] == [expected, expected]

@@ -6,7 +6,7 @@ An avatar is a body in the scene. It references a material and a model, has a ce
 
 ## Create an avatar
 
-1. Open **Tabs → Open → Avatars** (`Ctrl+3`).
+1. Open **Onglets → Open tab… → Avatars** (`Ctrl+3`).
 2. Choose **Type**. The offered types match the project dimension.
 3. Fill in **Center X** and **Center Y**. In 3D, also fill in **Center Z**; that field is inactive in 2D.
 4. Choose **Material** and **Model** from the lists.

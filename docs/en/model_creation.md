@@ -6,7 +6,7 @@ The **Models** tab associates a physics family and a finite element with a dimen
 
 ## Create a model
 
-1. Open **Tabs → Open → Models** (`Ctrl+2`).
+1. Open **Onglets → Open tab… → Models** (`Ctrl+2`).
 2. Enter a **Name** of at most five characters. A name suggestion may appear automatically.
 3. Choose **Physics**: `MECAx`, `THERx`, `POROx` or `MULTI`.
 4. Choose **Element** from the list. It is updated according to the physics and the project dimension.
@@ -103,34 +103,38 @@ All four physics are implemented in LMGC90_GUI Studio.
 
 > **Note:** If you need to change the project dimension, use **Project → Set dimension…** and read the warning before confirming. The change does not automatically convert existing models or avatars.
 
+The thermal option names below reflect the current bundled compatibility
+catalogue. The active runtime catalogue may expose different choices; the
+Model tab shows the options available in the current environment.
+
 ### THERx — Thermal elements 2D
 
 | Element | Nodes | Order | Specific thermal options |
 |---------|-------|-------|--------------------------|
 | `Rxx2D` | 1 | — | none |
-| `T3xxx` | 3 | 1 | `mass_storage`, `convection`, `radiation` |
-| `T6xxx` | 6 | 2 | `mass_storage`, `convection`, `radiation` |
-| `DKTxx` | 3 | 1 | `mass_storage`, `convection`, `radiation` |
-| `Q4xxx` | 4 | 1 | `mass_storage`, `convection`, `radiation` |
-| `Q4P0x` | 4 | 1 | `mass_storage`, `convection`, `radiation` |
-| `Q8xxx` | 8 | 2 | `mass_storage`, `convection`, `radiation` |
-| `Q8Rxx` | 8 | 2 | `mass_storage`, `convection`, `radiation` |
-| `SPRG2` | 2 | 1 | `mass_storage` only |
-| `S2xth` | 2 | 1 | `mass_storage` only — 1D thermal segment |
+| `T3xxx` | 3 | 1 | `capacity_storage`, `formulation`, `convection_type`, `external_model` |
+| `T6xxx` | 6 | 2 | `capacity_storage`, `formulation`, `convection_type`, `external_model` |
+| `DKTxx` | 3 | 1 | `capacity_storage`, `formulation`, `convection_type`, `external_model` |
+| `Q4xxx` | 4 | 1 | `capacity_storage`, `formulation`, `convection_type`, `external_model` |
+| `Q4P0x` | 4 | 1 | `capacity_storage`, `formulation`, `convection_type`, `external_model` |
+| `Q8xxx` | 8 | 2 | `capacity_storage`, `formulation`, `convection_type`, `external_model` |
+| `Q8Rxx` | 8 | 2 | `capacity_storage`, `formulation`, `convection_type`, `external_model` |
+| `SPRG2` | 2 | 1 | thermal options above + `discrete` |
+| `S2xth` | 2 | 1 | `capacity_storage`, `formulation`, `convection_type`, `external_model` |
 
 ### THERx — Thermal elements 3D
 
 | Element | Nodes | Order | Specific thermal options |
 |---------|-------|-------|--------------------------|
 | `Rxx3D` | 1 | — | none |
-| `TE4xx` | 4 | 1 | `mass_storage`, `convection`, `radiation` |
-| `TE10x` | 10 | 2 | `mass_storage`, `convection`, `radiation` |
-| `H8xxx` | 8 | 1 | `mass_storage`, `convection`, `radiation` |
-| `H20xx` | 20 | 2 | `mass_storage`, `convection`, `radiation` |
-| `H20Rx` | 20 | 2 | `mass_storage`, `convection`, `radiation` |
-| `PRI6x` | 6 | 1 | `mass_storage`, `convection`, `radiation` |
-| `PRI15` | 15 | 2 | `mass_storage`, `convection`, `radiation` |
-| `SPRG3` | 2 | 1 | `mass_storage` only |
+| `TE4xx` | 4 | 1 | `capacity_storage`, `formulation`, `convection_type`, `external_model` |
+| `TE10x` | 10 | 2 | `capacity_storage`, `formulation`, `convection_type`, `external_model` |
+| `H8xxx` | 8 | 1 | `capacity_storage`, `formulation`, `convection_type`, `external_model` |
+| `H20xx` | 20 | 2 | `capacity_storage`, `formulation`, `convection_type`, `external_model` |
+| `H20Rx` | 20 | 2 | `capacity_storage`, `formulation`, `convection_type`, `external_model` |
+| `PRI6x` | 6 | 1 | `capacity_storage`, `formulation`, `convection_type`, `external_model` |
+| `PRI15` | 15 | 2 | `capacity_storage`, `formulation`, `convection_type`, `external_model` |
+| `SPRG3` | 2 | 1 | thermal options above + `discrete` |
 
 ### POROx — Poromechanical elements (mixed displacement-pressure)
 

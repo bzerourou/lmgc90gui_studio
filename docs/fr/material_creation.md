@@ -10,7 +10,7 @@ Tous les onglets dans LMGC90_studio sont composés de deux sections  :
 
 ## Ajouter un matériau
 
-1. Ouvrez **Onglets → Ouvrir → Materials** (`Ctrl+1`).
+1. Ouvrez **Onglets → Open tab… → Materials** (`Ctrl+1`).
 2. Saisissez un **Name** de cinq caractères maximum. Un nom peut être suggéré automatiquement selon le type.
 3. Choisissez **Type**.
 4. Renseignez **Density** si le champ est activé. La densité est utilisée par LMGC90 pour les types qui la prennent en charge.

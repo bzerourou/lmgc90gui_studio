@@ -208,9 +208,19 @@ def _bodies_for_avatar_target(scene, target: str) -> list:
 def _bodies_for_group(project, scene, group_name: str) -> list:
     avatar_ids = project.avatar_groups.get(group_name, []) or []
     population_ids = project.population_groups.get(group_name, []) or []
+    member_ids = list(avatar_ids)
+    member_ids.extend(
+        population_id
+        for population_id in population_ids
+        if population_id not in member_ids
+    )
+    population_bodies = getattr(scene, "bodies_by_population_id", {})
     bodies = []
-    for av_id in avatar_ids:
-        bodies.extend(_bodies_for_avatar_target(scene, av_id))
+    for member_id in member_ids:
+        if member_id in population_bodies:
+            bodies.extend(population_bodies[member_id])
+        else:
+            bodies.extend(_bodies_for_avatar_target(scene, member_id))
     return bodies
 
 
@@ -426,9 +436,9 @@ def _apply_dof(project: Project, scene: MaterializedScene, op) -> None:
                 for contactor in avatar.contactors
             )
             if has_color:
-                body = scene.body_by_avatar_id.get(avatar.avatar_id)
-                if body is not None:
-                    targets.append(body)
+                targets.extend(
+                    _bodies_for_avatar_target(scene, avatar.avatar_id)
+                )
         if not targets:
             raise MaterializationError(
                 f"No avatars with contactor color {color!r} are present in the scene"

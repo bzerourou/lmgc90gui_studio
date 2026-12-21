@@ -822,7 +822,7 @@ sequenceDiagram
   participant PC as ProjectController
   participant P as Project
 
-  U->>V: Rafraîchir la scène
+  U->>V: Refresh
   V->>PC: project
   PC-->>V: Project
   loop chaque Avatar / population

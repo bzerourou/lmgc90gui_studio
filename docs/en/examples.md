@@ -42,3 +42,26 @@ When adding an example:
 `ProjectController.apply_scene` runs the builder against a `Project`. It
 resolves pending granulo configurations and notifies the GUI afterward. The
 replace/append decision is made by the loading UI, not by the scene builder.
+
+## Standalone core examples
+
+The scripts in `lmgc90_core/examples/` are separate from the GUI's example
+library. For example, `uniaxial_compression.py` builds a 2D concrete
+compression project and writes a `.lmgc90` project, `pre.py`, `command.py`
+and an SLURM script. It prepares these files but does not run the solver.
+`granular_box.py` demonstrates a large SoA particle deposit.
+
+From the repository root, run the compression example with:
+
+```powershell
+$env:PYTHONPATH = 'lmgc90_core\src'
+python lmgc90_core\examples\uniaxial_compression.py
+```
+
+In Bash:
+
+```bash
+PYTHONPATH=lmgc90_core/src python lmgc90_core/examples/uniaxial_compression.py
+```
+
+Output is written beneath `lmgc90_core/examples/_out_compression/`.

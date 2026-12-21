@@ -53,7 +53,7 @@ def test_generation_checkbox_switches_parameter_fields(
 
     assert tab._generation_checkbox.isChecked()
     assert set(tab._param_widgets) == {"nb_vertices", "radius"}
-    tab._param_widgets["nb_vertices"][0].setValue(regular_vertices)
+    tab._param_widgets["nb_vertices"][0].setText(str(regular_vertices))
     tab._param_widgets["radius"][0].setText("0.4")
 
     tab._generation_checkbox.setChecked(False)
@@ -71,7 +71,7 @@ def test_generation_checkbox_switches_parameter_fields(
 
     tab._generation_checkbox.setChecked(True)
     assert set(tab._param_widgets) == {"nb_vertices", "radius"}
-    assert tab._param_widgets["nb_vertices"][0].value() == regular_vertices
+    assert tab._param_widgets["nb_vertices"][0].text() == str(regular_vertices)
     assert tab._param_widgets["radius"][0].text() == "0.4"
 
 

@@ -26,7 +26,7 @@ def test_avatar_rows_respect_visibility_granulo_and_limit():
 
     assert count == "1/2"
     assert rows[0][0] == "manual-1…"
-    assert rows[1] == ("…", "1 avatar masqué (limite soft)")
+    assert rows[1] == ("…", "1 avatar hidden (soft limit)")
     assert _avatar_rows(avatars, Preferences(show_avatars_in_tree=False)) is None
 
     prefs.show_granulo_individually = True

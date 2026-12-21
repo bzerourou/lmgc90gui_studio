@@ -11,7 +11,7 @@ All tabs in LMGC90_GUI Studio are made of two sections:
 
 ## Add a material
 
-1. Open **Tabs → Open → Materials** (`Ctrl+1`).
+1. Open **Onglets → Open tab… → Materials** (`Ctrl+1`).
 2. Enter a **Name** of at most five characters. A name may be suggested automatically according to the type.
 3. Choose **Type**.
 4. Fill in **Density** if the field is enabled. Density is used by LMGC90 for the types that support it.

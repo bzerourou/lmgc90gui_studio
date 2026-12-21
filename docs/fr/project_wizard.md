@@ -73,7 +73,7 @@ L’assistant général de configuration de projet et l’assistant Granulométr
 
 ## Organisation des onglets
 
-Utilisez **Onglets → Ouvrir** pour afficher une fonction. Les onglets Materials et Models restent ouverts comme onglets essentiels. Fermer un onglet ne supprime pas les éléments du projet.
+Utilisez **Onglets → Open tab…** pour afficher un onglet de modélisation. Les onglets Materials et Models restent ouverts comme onglets essentiels. Fermer un onglet ne supprime pas les éléments du projet.
 
 ![](../captures/onglets_open.png)
 

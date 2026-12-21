@@ -8,7 +8,7 @@ The **Loops** tab clones a model avatar and distributes its copies along a regul
 
 1. Create an avatar in **Avatars** with its material, model, colour and geometric parameters.
 2. Check its initial position: it is the base for cloning.
-3. Open **Tabs → Open → Loops** (`Ctrl+4`).
+3. Open **Onglets → Open tab… → Loops** (`Ctrl+4`).
 
 ## Define the generation
 
@@ -23,7 +23,7 @@ The **Loops** tab clones a model avatar and distributes its copies along a regul
 5. In 3D, fill in the required X, Y and Z offsets; in 2D, the Z offset has no geometric effect.
 6. Fill in **Group** to register generated avatars in a group.
 7. Click **Apply loop**.
-8. Read the confirmation of the number of bodies created and check the result in **Avatars** or the 3D viewer after **Refresh scene**.
+8. Read the confirmation of the number of bodies created and check the result in **Avatars** or the 3D viewer after clicking **Refresh**.
 
 ## Delete a loop
 

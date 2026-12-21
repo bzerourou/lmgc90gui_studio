@@ -18,7 +18,7 @@ least one contactor to see its shape in the native viewer.
 
 ## Add its contactors
 
-1. Open **Tabs → Open → Contactors**.
+1. Open **Onglets → Open tab… → Contactors**.
 2. Select the empty avatar in **Select avatar**.
 3. Choose a shape offered in **Shape**. The list is filtered by body type and dimension.
 4. Fill in the geometric parameters shown for that shape (for example **byrd** for the `DISKx` radius, or **axe1/axe2** for `JONCx`). The **shift** field offsets the contactor from the avatar centre; it takes two coordinates in 2D and three in 3D.
@@ -28,7 +28,7 @@ least one contactor to see its shape in the native viewer.
 7. Click **Add contactor** and check the added row.
 8. To remove a shape, select it and click **Remove selected**.
 
-After adding or removing, click **Refresh scene** in the 3D viewer.
+After adding or removing, click **Refresh** in the 3D viewer.
 The **pre.visuAvatars** button also rebuilds pylmgc90 bodies from the project;
 a contactor missing its required dimensions is not created.
 

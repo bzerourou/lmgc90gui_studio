@@ -44,3 +44,26 @@ Pour ajouter un exemple :
 Il résout les configurations granulométriques en attente et notifie ensuite
 l'interface. Le choix remplacer/ajouter appartient à l'interface de
 chargement, pas au constructeur de scène.
+
+## Exemples core autonomes
+
+Les scripts de `lmgc90_core/examples/` sont distincts de la bibliothèque
+d'exemples GUI. Par exemple, `uniaxial_compression.py` construit un projet 2D
+de compression de béton et écrit un projet `.lmgc90`, `pre.py`, `command.py`
+et un script SLURM. Il prépare ces fichiers mais ne lance pas le solveur.
+`granular_box.py` illustre un grand dépôt de particules SoA.
+
+Depuis la racine du dépôt, lancez l'exemple de compression avec PowerShell :
+
+```powershell
+$env:PYTHONPATH = 'lmgc90_core\src'
+python lmgc90_core\examples\uniaxial_compression.py
+```
+
+Dans Bash :
+
+```bash
+PYTHONPATH=lmgc90_core/src python lmgc90_core/examples/uniaxial_compression.py
+```
+
+Les résultats sont écrits sous `lmgc90_core/examples/_out_compression/`.

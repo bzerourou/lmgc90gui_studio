@@ -18,10 +18,12 @@ You can **install core only**, build a dataset (`.lmgc90` project / scripts), th
 ```
 lmgc90gui_studio/
 ├── lmgc90_core/          # pure scientific core
+│   └── examples/         # standalone core examples
 ├── lmgc90_engine/        # pylmgc90 bridge
-├── lmgc90_gui/           # Qt interface
-├── examples/             # demo scenes (if present)
-├── docs/                 # notes / documented examples
+├── lmgc90_gui/           # Qt interface and example metadata
+├── docs/
+│   ├── en/               # English documentation
+│   └── fr/               # French documentation
 ├── install.ps1           # quick Windows install
 ├── pyproject.toml        # meta (does not replace the 3 packages)
 └── README.md             # this file
@@ -180,22 +182,41 @@ python -m lmgc90_gui
 The window opens maximized. The 3D viewer controls use two rows to reduce the
 minimum window width.
 
-Main tabs (evolving): Materials, Models, Avatars, Contact, Visibility, DOF, Groups, Contactors, Granulo, Loops, deformable / masonry assistants, **3D Visualisation**, etc.
+Available tabs: Materials, Models, Avatars, Loops, ForLoop, Granulo, Contact,
+Visibility, DOF, Post-pro, **Visualisation 3D**, Groups, Contactors,
+Deformable, Masonry and Compute. The default layout opens Materials, Models,
+Avatars, Contact, Visibility, DOF and Visualisation 3D; use **Onglets → Open
+tab…** for other modelling tabs. **F5** opens Compute and starts a run.
 
-- **Refresh scene**: parametric PyVista render (manual, for large projects).
+- **Refresh**: parametric PyVista render (manual, for large projects).
 - **pre.visuAvatars**: real pylmgc90 bodies (if the library is present).
 
 ---
 
 ## Tests
 
-```bash
-cd lmgc90_core && python -m pytest -q
-cd ../lmgc90_engine && python -m pytest -q
-cd ../lmgc90_gui && python -m pytest -q
+Run the commands from the repository root, with `pytest` and the project
+dependencies installed. The GUI tests require PyQt6; the
+engine integration test that requires `pylmgc90` is skipped if it is unavailable.
+
+**PowerShell (Windows):**
+
+```powershell
+$env:PYTHONPATH = 'lmgc90_core\src;lmgc90_engine\src;lmgc90_gui\src'
+$env:QT_QPA_PLATFORM = 'offscreen'
+python -m pytest lmgc90_core\tests lmgc90_engine\tests lmgc90_gui\tests -q
 ```
 
-**Core / engine** tests stay headless (no Qt / no mandatory pylmgc90 where possible).
+**Bash (Linux / macOS):**
+
+```bash
+PYTHONPATH="lmgc90_core/src:lmgc90_engine/src:lmgc90_gui/src" \
+QT_QPA_PLATFORM=offscreen \
+python -m pytest lmgc90_core/tests lmgc90_engine/tests lmgc90_gui/tests -q
+```
+
+To run one package's tests, pass only its test directory, for example
+`python -m pytest lmgc90_gui/tests -q` (use backslashes in PowerShell).
 
 ---
 
@@ -224,7 +245,7 @@ Useful conventions:
 | Import path under `lmgc90_engine\src\lmgc90_gui\...` | Wrong tree / duplicate copy → reinstall from `lmgc90_gui\` |
 | `pylmgc_available() == False` | Wrong Python env; reinstall the GUI inside the conda env that has pylmgc90 |
 | Status bar shows `FALLBACK` | No live dicts and no bundled snapshot JSON → run `lmgc90-engine-snapshot` on a pylmgc90 machine and commit `capabilities/` |
-| Empty 3D viewer | Create avatars then **Refresh scene**; install `pyvista pyvistaqt` |
+| Empty 3D viewer | Create avatars then click **Refresh**; install `pyvista pyvistaqt` |
 | Locale decimals `0,5` (FR) | Numeric fields accept a comma; prefer a dot in scripts |
 
 ---

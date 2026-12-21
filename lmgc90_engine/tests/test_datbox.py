@@ -1,3 +1,4 @@
+from pathlib import Path
 import sys
 from types import SimpleNamespace
 
@@ -50,6 +51,12 @@ def test_write_datbox_legacy_api_runs_in_subprocess_cwd(tmp_path, monkeypatch):
 
     def run(*args, **kwargs):
         run_calls.append((args, kwargs))
+        subprocess_cwd = Path(kwargs["cwd"])
+        assert subprocess_cwd.is_dir()
+        assert subprocess_cwd != tmp_path / "DATBOX"
+        datbox_dir = subprocess_cwd / "DATBOX"
+        datbox_dir.mkdir()
+        (datbox_dir / "DATBOX_TEST.DAT").write_text("generated", encoding="utf-8")
 
     monkeypatch.setitem(
         sys.modules,
@@ -67,8 +74,9 @@ def test_write_datbox_legacy_api_runs_in_subprocess_cwd(tmp_path, monkeypatch):
     args, kwargs = run_calls[0]
     assert args[0][0:2] == [sys.executable, "-c"]
     assert args[0][-1] == "write datbox"
-    assert kwargs["cwd"] == result
+    assert Path(kwargs["cwd"]) != result
     assert kwargs["check"] is True
+    assert (result / "DATBOX_TEST.DAT").read_text(encoding="utf-8") == "generated"
 
 
 def test_write_datbox_does_not_retry_write_type_error(tmp_path, monkeypatch):

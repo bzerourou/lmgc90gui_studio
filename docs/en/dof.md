@@ -6,7 +6,7 @@ The **DOF** tab records kinematic operations: driven DOF, initial values, geomet
 
 ## Add an operation
 
-1. Open **Tabs → Open → DOF** (`Ctrl+9`).
+1. Open **Onglets → Open tab… → DOF** (`Ctrl+9`).
 2. Choose **Law**, **Target type** (`avatar` / `group` / `color`) and **Target value**.
 3. Fill **Params**.
 4. Click **Add**.

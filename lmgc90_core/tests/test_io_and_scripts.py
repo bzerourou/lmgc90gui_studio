@@ -237,9 +237,11 @@ def test_empty_avatar_contactors_are_emitted_before_rigid_properties():
     p = Project(name="empty_contactors", dimension=2)
     p.add(pre.material(name="STEEL", materialType="RIGID", density=7800))
     p.add(pre.model(name="rigid", physics="MECAx", element="Rxx2D", dimension=2))
-    avatar = p.add(pre.emptyAvatar(
+    avatar = pre.emptyAvatar(
         center=[0.0, 0.0], model="rigid", material="STEEL",
-    ))
+    )
+    avatar.avatar_id = "empty_contactors_avatar"
+    p.add(avatar)
     avatar.contactors.append({
         "shape": "DISKx",
         "color": "BLUEx",
@@ -320,9 +322,11 @@ def test_pre_script_expands_rigids_from_mesh2d_to_bodies():
     project = Project(name="mesh_rigids", dimension=2)
     project.add(pre.material(name="STEEL", materialType="RIGID", density=7800))
     project.add(pre.model(name="rigid", physics="MECAx", element="Rxx2D", dimension=2))
-    avatar = project.add(pre.emptyAvatar(
+    avatar = pre.emptyAvatar(
         center=[0.05, 0.05], model="rigid", material="STEEL", color="BLEUx",
-    ))
+    )
+    avatar.avatar_id = "mesh_rigids_avatar"
+    project.add(avatar)
     avatar.mesh_params = {
         "geom": "rigidsFromMesh2D",
         "source": "rigidsFromMesh2D",
@@ -362,9 +366,9 @@ def test_pre_script_compacts_repeated_avatars_when_requested():
     assert "for _center, _radius in (" in compact
     assert "([1.0, 0.0], 0.15)" in compact
     assert "_avatar_batch_0.append(_body)" in compact
-    assert "_avatar_batch_0[0].translate(dx=0.25)" in compact
-    assert "_avatar_batch_0[1].translate(dx=0.25)" in compact
-    assert "_avatar_batch_0[2].translate(dx=0.25)" in compact
+    assert "group_refs['pair'].extend(_avatar_batch_0)" in compact
+    assert "for _body in group_refs['pair']:" in compact
+    assert "_body.translate(**{'dx': 0.25})" in compact
     assert len(compact) < len(expanded)
     ast.parse(compact)
 
@@ -373,12 +377,16 @@ def test_pre_script_dof_fields_and_color_target():
     p = Project(name="dof_options", dimension=2)
     p.add(pre.material(name="STEEL", materialType="RIGID", density=7800))
     p.add(pre.model(name="rigid", physics="MECAx", element="Rxx2D", dimension=2))
-    red = p.add(pre.rigidDisk(
+    red = pre.rigidDisk(
         r=0.1, center=[0.0, 0.0], model="rigid", material="STEEL", color="REDxx"
-    ))
-    blue = p.add(pre.rigidDisk(
+    )
+    red.avatar_id = "red_dof_target"
+    p.add(red)
+    blue = pre.rigidDisk(
         r=0.1, center=[1.0, 0.0], model="rigid", material="STEEL", color="BLUEx"
-    ))
+    )
+    blue.avatar_id = "blue_dof_target"
+    p.add(blue)
     p.add(DOFOperation(
         "imposeInitValue", "color", "REDxx",
         {"group": "all", "component": 1, "value": 0.25},
@@ -391,12 +399,22 @@ def test_pre_script_dof_fields_and_color_target():
     script = p.to_pre_script()
     red_target = f"av_{red.avatar_id}"
     blue_target = f"av_{blue.avatar_id}"
-    assert f"{red_target}.imposeInitValue(group='all', component=1, value=0.25)" in script
-    assert f"{blue_target}.imposeInitValue(" not in script
-    assert (
-        f"{blue_target}.rotate(description='Euler', phi=0.1, theta=0.2, psi=0.3)"
-        in script
+    red_call = (
+        f"{red_target}.imposeInitValue(**"
+        + repr({"group": "all", "component": 1, "value": 0.25})
+        + ")"
     )
+    blue_call = f"{blue_target}.imposeInitValue("
+    rotate_call = (
+        f"{blue_target}.rotate(**"
+        + repr({
+            "description": "Euler", "phi": 0.1, "theta": 0.2, "psi": 0.3,
+        })
+        + ")"
+    )
+    assert red_call in script
+    assert blue_call not in script
+    assert rotate_call in script
     ast.parse(script)
 
 
@@ -418,12 +436,17 @@ def test_pre_script_applies_group_dof_to_population_particles():
     ))
 
     script = project.to_pre_script()
-    bodies_ref = f"_population_bodies_{population.population_id[:12]}"
+    bodies_ref = f"_population_bodies_{population.population_id}"
 
     assert f"{bodies_ref} = []" in script
     assert f"{bodies_ref}.append(_body)" in script
-    assert f"{bodies_ref}[0].imposeDrivenDof(" in script
-    assert f"{bodies_ref}[1].imposeDrivenDof(" in script
+    assert f"group_refs['particles'].extend({bodies_ref})" in script
+    assert "for _body in group_refs['particles']:" in script
+    assert (
+        "_body.imposeDrivenDof(**"
+        + repr({"component": 1, "dofty": "vlocy", "ct": 0.0})
+        + ")"
+    ) in script
     assert "av_pop_" not in script
     ast.parse(script)
 
@@ -468,9 +491,11 @@ def test_pre_script_resolves_postpro_avatar_and_group_targets():
     project = Project(name="postpro_targets", dimension=2)
     project.add(pre.material(name="STEEL", materialType="RIGID", density=7800))
     project.add(pre.model(name="rigid", physics="MECAx", element="Rxx2D", dimension=2))
-    avatar = project.add(pre.rigidDisk(
+    avatar = pre.rigidDisk(
         r=0.1, center=[0.0, 0.0], model="rigid", material="STEEL",
-    ))
+    )
+    avatar.avatar_id = "postpro_avatar"
+    project.add(avatar)
     population = project.add(ParticlePopulation.create(
         avatar_type="rigidDisk",
         material_name="STEEL",
@@ -492,11 +517,12 @@ def test_pre_script_resolves_postpro_avatar_and_group_targets():
 
     script = project.to_pre_script()
     avatar_ref = f"av_{avatar.avatar_id}"
-    population_ref = f"_population_bodies_{population.population_id[:12]}"
+    population_ref = f"_population_bodies_{population.population_id}"
 
     assert f"rigid_set=[{avatar_ref}]" in script
-    assert f"rigid_set=[{population_ref}[0], {population_ref}[1]]" in script
-    assert f"rigid_sets=[[{population_ref}[0], {population_ref}[1]]]" in script
+    assert f"group_refs['particles'].extend({population_ref})" in script
+    assert "rigid_set=group_refs['particles']" in script
+    assert "rigid_sets=[group_refs['particles']]" in script
     assert "avatar=" not in script
     assert "group=" not in script
     ast.parse(script)

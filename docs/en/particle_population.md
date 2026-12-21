@@ -35,7 +35,7 @@ What you **cannot** do: edit an isolated grain, move it, delete it alone, target
 
 ## A.3 The Granulo tab form
 
-Open **Tabs → Open → Granulo** (`Ctrl+6`).
+Open **Onglets → Open tab… → Granulo** (`Ctrl+6`).
 
 | Field | Detail | Default |
 |---|---|---|
@@ -90,7 +90,7 @@ Four possible behaviours:
 3. A message shows: *“Population pop_xxx… — N particles (Container)”*. **N is the number actually placed**, which may be less than requested (§A.6).
 4. The top list shows the population: `[SoA] xxxxxxxx…  N=…  <type>  <group>`. Distribution-only entries appear as `[dist] N=… r∈[…,…] → … radii (Container)`.
 5. **Delete selection** removes the selected population as a block (and its deposit intent). This deletion is not undoable with `Ctrl+Z`. `[dist]` rows cannot be deleted from this list.
-6. In **3D Visualisation**, click **Refresh scene** to display the grains.
+6. In **Visualisation 3D**, click **Refresh** to display the grains.
 7. The status bar shows `bodies=` = avatars + grains.
 8. The **Model tree** lists the population (short id, grain count, type).
 
@@ -182,7 +182,7 @@ Typical array weight: `(dimension + 1) × 8` bytes per grain before compression,
 | 3D cylinder (deposit) | 1000 spheres, `Cylinder3D` `R=7.5`, `lz=10` |
 | Drum/granular bed… | see the catalogue |
 
-Load one with **Replace**, then use **Refresh scene**. Grains are deposited automatically when the example loads.
+Load one with **Replace**, then click **Refresh**. Grains are deposited automatically when the example loads.
 
 ## A.13 Troubleshooting
 
@@ -194,7 +194,7 @@ Load one with **Replace**, then use **Refresh scene**. Grains are deposited auto
 | Population smaller than requested | container too full (§A.6) |
 | Error at `rigidPolygon` / `rigidPolyhedron` | vertex parameters not fillable in the form (§A.3) |
 | *pylmgc90 is required…* | pylmgc box forced without pylmgc90: uncheck it |
-| Nothing appears in 3D | click **Refresh scene**; check the population exists in the list |
+| Nothing appears in 3D | click **Refresh**; check the population exists in the list |
 | Grains go through the floor | no law/visibility for grain colour; floor not fixed; detector not enabled |
 | Overlapping grains after two deposits | independent deposits in the same zone (§A.7) |
 | Population gone on reopen | `.populations.npz` file missing or renamed |

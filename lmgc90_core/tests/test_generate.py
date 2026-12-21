@@ -45,8 +45,12 @@ def test_numpy_box_is_deterministic():
     b = NumpyGranulo().deposit(cfg)
     assert a.nb_placed == b.nb_placed
     assert (a.population.centers == b.population.centers).all()
-    lo, hi = a.population.bounds()
-    assert lo[0] >= -0.6 - 1e-9 and hi[0] <= 0.6 + 1e-9
+    centers = a.population.centers
+    radii = a.population.radii
+    assert np.all(centers[:, 0] - radii >= -1e-9)
+    assert np.all(centers[:, 0] + radii <= 1.2 + 1e-9)
+    assert np.all(centers[:, 1] - radii >= -1e-9)
+    assert np.all(centers[:, 1] + radii <= 1.2 + 1e-9)
 
 
 def test_particles_do_not_overlap():

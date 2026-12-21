@@ -6,7 +6,7 @@ Groups gather avatars under a shared name so you can target them together in vis
 
 ## Create a group
 
-1. Open **Tabs → Open → Groups** (or the groups panel if available in your layout).
+1. Open **Onglets → Open tab… → Groups**.
 2. Enter a group **name**.
 3. Select the avatars to include.
 4. Validate.

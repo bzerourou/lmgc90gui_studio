@@ -47,7 +47,7 @@ def test_elas_multi_forloop_law_props():
     ))
     ctrl.add(pre.model(name="rigid", physics="MECAx", element="Rxx2D", dimension=2))
     ctrl.add(pre.model(
-        name="femxx", physics="MULTI", element="T3xxx", dimension=2,
+        name="femxx", physics="MULTI", element="T33xx", dimension=2,
         anisotropy="iso__", kinematic="small",
     ))
     seed = pre.rigidDisk(r=0.05, center=[0.0, 0.0], model="rigid", material="BETON")

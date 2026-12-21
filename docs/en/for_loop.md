@@ -7,7 +7,7 @@ The **ForLoop** tab repeats an operation from a value range and expressions. Unl
 ## Prepare the loop
 
 1. Create the base objects the target depends on. For example, an avatar loop needs a model avatar; a material loop needs an existing material.
-2. Open **Tabs → Open → ForLoop**.
+2. Open **Onglets → Open tab… → ForLoop**.
 3. Choose **Loop target**.
 4. Fill in **Variable**. The name `i` is suggested by default; form expressions can use this variable.
 5. Enter **start**, **stop (exclusive)** and **step**.

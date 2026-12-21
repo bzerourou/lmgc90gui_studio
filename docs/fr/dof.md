@@ -7,7 +7,7 @@ L'onglet **DOF** enregistre des opérations cinématiques appliquées aux corps 
 ## Ajouter une opération
 
 1. Créez les avatars concernés. Pour viser plusieurs corps ensemble, créez un groupe dans **Groups**.
-2. Ouvrez **Onglets → Ouvrir → DOF** (`Ctrl+9`).
+2. Ouvrez **Onglets → Open tab… → DOF** (`Ctrl+9`).
 3. Choisissez **Law**.
 4. Choisissez **Target type** : `avatar`, `group` ou `color`.
 5. Sélectionnez ou saisissez **Target value**. La liste est réapprovisionnée à partir des avatars, groupes et couleurs du projet ; le champ peut aussi être édité.
@@ -68,4 +68,4 @@ La liste des valeurs n'est pas contrôlée par l'onglet.
 
 ## Vérifier l’effet visuellement
 
-Ouvrez **Visualisation 3D**, cliquez sur **Rafraîchir la scène**, puis activez **DOF** pour voir les indications correspondant aux opérations configurées. Les symboles sont un contrôle visuel ; ils ne remplacent pas une vérification des paramètres de calcul ni du journal de simulation.
+Ouvrez **Visualisation 3D**, cliquez sur **Refresh**, puis activez **DOF** pour voir les indications correspondant aux opérations configurées. Les symboles sont un contrôle visuel ; ils ne remplacent pas une vérification des paramètres de calcul ni du journal de simulation.

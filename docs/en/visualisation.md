@@ -6,9 +6,9 @@ LMGC90_GUI Studio offers two ways to inspect the model: the **built-in 3D viewer
 
 ## Open and refresh the built-in viewer
 
-1. Open **Tabs → Open → 3D Visualisation**.
+1. Open **Onglets → Open tab… → Visualisation 3D**.
 2. Check that the project contains avatars or a population.
-3. Click **Refresh scene**. Transfer to the viewer is manual: after a project change, run this action again.
+3. Click **Refresh**. Transfer to the viewer is manual: after a project change, run this action again.
 4. The indicator on the viewer bar signals whether the displayed scene needs updating and shows the number of objects sent.
 
 The built-in viewer requires the `pyvista` and `pyvistaqt` modules. If either is missing, the panel shows an unavailability message instead of the scene.
@@ -20,7 +20,7 @@ The built-in viewer requires the `pyvista` and `pyvistaqt` modules. If either is
 - **🔄 Reset camera**: restores the initial framing.
 - **Edges**: show or hide geometry edges.
 - **Opacity slider**: makes avatars more or less transparent.
-- **🗑️ Clear**: removes objects from the current view. Click **Refresh scene** again to repopulate the viewer from the project.
+- **🗑️ Clear**: removes objects from the current view. Click **Refresh** again to repopulate the viewer from the project.
 
 ## Select and measure
 
@@ -49,7 +49,7 @@ Material and origin colours are for visual inspection; they change neither the c
 
 ## Launch native pylmgc90 visualisation
 
-1. In the **3D Visualisation** tab, click **pre.visuAvatars**.
+1. In the **Visualisation 3D** tab, click **pre.visuAvatars**.
 2. If pylmgc90 is available, the application materialises the scene then opens the native viewer.
 3. If the button indicates that `pylmgc90` is unavailable, check that the Python environment used to launch LMGC90_GUI Studio actually contains that library.
 
@@ -59,7 +59,7 @@ This mode uses real pylmgc90 objects and is distinct from the parametric PyVista
 
 | Symptom | Check |
 |---|---|
-| Scene does not reflect the latest change | Click **Refresh scene**. |
+| Scene does not reflect the latest change | Click **Refresh**. |
 | Viewer shows “pyvista + pyvistaqt missing” | Install these dependencies in the application environment then restart it. |
 | `pre.visuAvatars` reports pylmgc90 unavailable | Check the interpreter/env used by `lmgc90-gui`, not only another terminal. |
 | No avatar appears after refresh | Check that the project contains avatars/populations, then reset the camera. |

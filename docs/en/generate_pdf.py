@@ -20,11 +20,12 @@ from reportlab.platypus.flowables import Flowable
 from reportlab.lib.enums import TA_LEFT, TA_CENTER, TA_JUSTIFY
 
 # ══════════════════════════════════════════════════════════════════════════════
-#  la configuration de base du générateur PDF
+#  PDF generator paths
 # ══════════════════════════════════════════════════════════════════════════════
-MD_DIR       = Path("docs")                     
-CAPTURES_DIR = Path("docs/captures")            
-OUT_PDF      = Path("LMGC90_GUI_Documentation.pdf")
+DOCS_DIR = Path(__file__).resolve().parent
+MD_DIR = DOCS_DIR
+CAPTURES_DIR = DOCS_DIR.parent / "captures"
+OUT_PDF = DOCS_DIR / "LMGC90_GUI_Documentation.pdf"
 # ══════════════════════════════════════════════════════════════════════════════
 
 MAX_IMG_W = 13.5 * cm
@@ -500,7 +501,7 @@ def on_page(canvas, doc):
     canvas.setFillColor(colors.white)
     canvas.setFont('Helvetica', 7.5)
     canvas.drawString(1.5*cm, 0.33*cm,
-                      "LMGC90_GUI — Documentation officielle v0.5.0")
+                      "LMGC90_GUI Studio — Official documentation v0.8.1")
     canvas.drawRightString(w - 1.5*cm, 0.33*cm, f"Page {doc.page}")
     # top rule
     canvas.setStrokeColor(colors.HexColor('#1A3A5C'))
@@ -513,13 +514,13 @@ def on_page(canvas, doc):
 def build_cover():
     s = []
     s.append(SP(5))
-    s.append(P("LMGC90_GUI", ST['cov_t']))
+    s.append(P("LMGC90_GUI Studio", ST['cov_t']))
     s.append(SP(0.5))
     s.append(P("Official Documentation", ST['cov_s']))
     s.append(SP(0.3))
-    s.append(P("Version 0.5.0", ST['cov_v']))
+    s.append(P("Version 0.8.1", ST['cov_v']))
     s.append(SP(1.0))
-    s.append(P("© 2026 LMGC90_GUI", ST['cov_v']))
+    s.append(P("© 2026 LMGC90_GUI Studio", ST['cov_v']))
     s.append(SP(0.3))
     s.append(HRFlowable(width="65%", thickness=2,
                          color=colors.HexColor('#1A3A5C'),
@@ -539,30 +540,35 @@ def build_cover():
 
 # ─── Table of contents ─────────────────────────────────────────────────────────
 CHAPTERS = [
-    ("1",  "Introduction to the interface",        "interface.md"),
-    ("2",  "Configuration Assistant",         "project_wizard.md"),
-    ("3",  "Materials",                          "material_creation.md"),
-    ("4",  "Models",                            "model_creation.md"),
-    ("5",  "Avatars — Rigid Bodies",            "avatar_creation.md"),
-    ("6",  "Empty Avatar",                        "empty_avatar.md"),
-    ("7",  "Templates",                       "templates.md"),
-    ("8",  "Parametric Loops",              "loops.md"),
-    ("9",  "Granulometry",                      "granulometry.md"),
-    ("10", "Boundary Conditions (DOF)",       "dof.md"),
-    ("11", "Contact Laws",                    "contact_laws.md"),
-    ("12", "Visibility Tables",               "visibility.md"),
-    ("13", "Masonry Assistant",            "masonry.md"),
-    ("14", "Deformable Bodies (EF)",             "meshed.md"),
-    ("15", "Simulation (chipy)",                     "calculs.md"),
-    ("16", "Post-processing",                    "postpro.md"),
-    ("17", "Dynamic Variables",               "dynam_variables.md"),
-    ("18", "Visualization",                      "visualisation.md"),
-    ("19", "Architecture & Developer Guide",   "dev.md"),
+    ("1", "Discover the interface", "interface.md"),
+    ("2", "Organise a project", "project_wizard.md"),
+    ("3", "Example library", "examples.md"),
+    ("4", "Create a material", "material_creation.md"),
+    ("5", "Create a model", "model_creation.md"),
+    ("6", "Create and edit an avatar", "avatar_creation.md"),
+    ("7", "Empty avatar", "empty_avatar.md"),
+    ("8", "Contactors", "contactors.md"),
+    ("9", "Avatar groups", "groups.md"),
+    ("10", "Contact laws", "contact_laws.md"),
+    ("11", "Visibility tables", "visibility.md"),
+    ("12", "Boundary conditions and DOF", "dof.md"),
+    ("13", "Geometric loops", "loops.md"),
+    ("14", "Parametric ForLoop", "for_loop.md"),
+    ("15", "Granulometry and populations", "granulometry.md"),
+    ("16", "Deformable body wizard", "meshed.md"),
+    ("17", "Masonry wizard", "masonry.md"),
+    ("18", "Scene visualisation", "visualisation.md"),
+    ("19", "Post-processing", "postpro.md"),
+    ("20", "Prepare and run a computation", "calculs.md"),
+    ("21", "Dynamic variables", "dynam_variables.md"),
+    ("22", "Particle populations (technical reference)", "particle_population.md"),
+    ("23", "Architecture and developer guide", "dev.md"),
+    ("24", "Architecture diagrams", "LMGC90_GUI_diagrammes.md"),
 ]
 
 def build_toc():
     s = []
-    s.append(P("<b>TABLE DES MATIÈRES</b>",
+    s.append(P("<b>TABLE OF CONTENTS</b>",
                ParagraphStyle('tit', parent=ST['h1'],
                                fontSize=18, spaceAfter=14)))
     s.append(HRFlowable(width="100%", thickness=1,
@@ -576,7 +582,7 @@ def build_toc():
 # ─── Main ──────────────────────────────────────────────────────────────────────
 def main():
     print("=" * 60)
-    print("LMGC90_GUI Book Generator")
+    print("LMGC90_GUI Studio Book Generator")
     print("=" * 60)
     print(f"MD_DIR       : {MD_DIR.resolve()}")
     print(f"CAPTURES_DIR : {CAPTURES_DIR.resolve()}")
@@ -594,8 +600,8 @@ def main():
         str(OUT_PDF), pagesize=A4,
         leftMargin=2*cm, rightMargin=2*cm,
         topMargin=2.4*cm, bottomMargin=1.8*cm,
-        title="LMGC90_GUI — Documentation Officielle v0.5.0",
-        author="LMGC90_GUI",
+        title="LMGC90_GUI Studio — Official documentation v0.8.1",
+        author="LMGC90_GUI Studio",
         subject="Documentation technique complète",
     )
 

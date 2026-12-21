@@ -35,7 +35,7 @@ Ce que vous **ne pouvez pas** faire : modifier un grain isolé, le déplacer, le
 
 ## A.3 Le formulaire de l'onglet Granulo
 
-Ouvrez **Onglets → Ouvrir → Granulo** (`Ctrl+6`).
+Ouvrez **Onglets → Open tab… → Granulo** (`Ctrl+6`).
 
 | Champ | Détail | Défaut |
 |---|---|---|
@@ -92,7 +92,7 @@ La case **Utiliser dépôt pylmgc (engine)** choisit le générateur, pas le mod
 3. Un message indique : *« Population pop_xxx… — N particules (Conteneur) »*. **N est le nombre réellement placé**, qui peut être inférieur au nombre demandé (§A.6).
 4. La liste du haut affiche la population : `[SoA] xxxxxxxx…  N=…  <type>  <groupe>`. Les distributions seules apparaissent sous la forme `[dist] N=… r∈[…,…] → … rayons (Conteneur)`.
 5. **Supprimer sélection** supprime la population sélectionnée en bloc (ainsi que son intention de dépôt). Cette suppression n'est pas annulable par `Ctrl+Z`. Les lignes `[dist]` ne se suppriment pas depuis cette liste.
-6. Dans **Visualisation 3D**, cliquez **Rafraîchir la scène** pour afficher les grains.
+6. Dans **Visualisation 3D**, cliquez sur **Refresh** pour afficher les grains.
 7. La barre d'état affiche `bodies=` = avatars + grains.
 8. Le **Model tree** liste la population (identifiant abrégé, nombre de grains, type).
 
@@ -186,7 +186,7 @@ Poids typique des tableaux : `(dimension + 1) × 8` octets par grain avant compr
 | Cylindre 3D (dépôt) | 1000 sphères, `Cylinder3D` `R=7,5`, `lz=10` |
 | Tambour/Lit granulaire… | voir le catalogue |
 
-Chargez-en un avec **Remplacer**, puis utilisez **Rafraîchir la scène**. Les grains sont déposés automatiquement au chargement de l'exemple.
+Chargez-en un avec **Replace**, puis cliquez sur **Refresh**. Les grains sont déposés automatiquement au chargement de l'exemple.
 
 ## A.13 Dépannage
 
@@ -198,7 +198,7 @@ Chargez-en un avec **Remplacer**, puis utilisez **Rafraîchir la scène**. Les g
 | Population plus petite que demandée | conteneur trop plein (§A.6) |
 | Erreur à `rigidPolygon` / `rigidPolyhedron` | paramètres de sommets non renseignables dans le formulaire (§A.3) |
 | *pylmgc90 is required…* | case pylmgc forcée sans pylmgc90 : décochez-la |
-| Rien n'apparaît en 3D | cliquer **Rafraîchir la scène** ; vérifier que la population existe dans la liste |
+| Rien n'apparaît en 3D | cliquer sur **Refresh** ; vérifier que la population existe dans la liste |
 | Les grains traversent le sol | pas de loi/visibilité pour la couleur des grains ; sol non fixé ; détecteur non activé |
 | Grains superposés après deux dépôts | dépôts indépendants dans la même zone (§A.7) |
 | Population disparue à la réouverture | fichier `.populations.npz` absent ou renommé |

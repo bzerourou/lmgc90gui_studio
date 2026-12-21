@@ -51,6 +51,6 @@ Wizards: **Deformable mesh** (`Ctrl+Shift+D`), **Masonry** (`Ctrl+Shift+M`) from
 
 ## Tab organisation
 
-Use **Tabs → Open** to show a function. Shortcuts `Ctrl+1`…`Ctrl+9`: Materials, Models, Avatars, Loops, ForLoop, Granulo, Contact, Visibility, DOF. **Tabs → Default tabs** (`Ctrl+Alt+D`) restores the layout.
+Use **Onglets → Open tab…** to show a modelling tab. Shortcuts `Ctrl+1`…`Ctrl+9`: Materials, Models, Avatars, Loops, ForLoop, Granulo, Contact, Visibility, DOF. **Onglets → Default tabs** (`Ctrl+Alt+D`) restores the layout.
 
 See [Discover the interface](interface.md) and the [index](overview.md).

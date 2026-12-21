@@ -6,7 +6,7 @@ A contact law describes the mechanical response of a contactor pair. The visibil
 
 ## Create a law
 
-1. Open **Tabs → Open → Contact** (`Ctrl+7`).
+1. Open **Onglets → Open tab… → Contact** (`Ctrl+7`).
 2. Enter **Name** (maximum five characters) or keep the suggested name.
 3. Select **Law type**.
 4. Fill in the **Parameters** fields. They change according to the selected law.

@@ -18,7 +18,7 @@ moins un contacteur pour voir sa forme dans le visualiseur natif.
 
 ## Ajouter ses contacteurs
 
-1. Ouvrez **Onglets → Ouvrir → Contactors**.
+1. Ouvrez **Onglets → Open tab… → Contactors**.
 2. Sélectionnez l’avatar vide dans **Select avatar**.
 3. Choisissez une forme proposée dans **Shape**. La liste est filtrée selon le type de corps et la dimension.
 4. Renseignez les paramètres géométriques affichés pour cette forme (par exemple **byrd** pour le rayon de `DISKx`, ou **axe1/axe2** pour `JONCx`). Le champ **shift** décale le contacteur depuis le centre de l’avatar ; il prend deux coordonnées en 2D et trois en 3D.
@@ -28,7 +28,7 @@ moins un contacteur pour voir sa forme dans le visualiseur natif.
 7. Cliquez sur **Add contactor** et vérifiez la ligne ajoutée.
 8. Pour retirer une forme, sélectionnez-la et cliquez sur **Remove selected**.
 
-Après ajout ou suppression, cliquez sur **Rafraîchir la scène** dans le viewer 3D.
+Après ajout ou suppression, cliquez sur **Refresh** dans le viewer 3D.
 Le bouton **pre.visuAvatars** reconstruit également les corps pylmgc90 depuis le projet ;
 un contacteur sans ses dimensions requises n’est pas créé.
 

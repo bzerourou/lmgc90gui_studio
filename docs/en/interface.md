@@ -13,7 +13,7 @@ The following video gives an overview of the different parts of the interface.
 
 ## Main window
 
-![Global view of the interface](../captures/interface_sections.png)
+![Global view of the interface](../captures/interface.png)
 
 The interface is divided into **six main areas**:
 
@@ -104,7 +104,7 @@ To keep the same dimension throughout your project, use **Project → Set dimens
 
 | Action | Shortcut | Description |
 |--------|----------|-------------|
-| **Generate DATBOX and scripts** | `Ctrl+F5` | Generates DATBOX and the model/computation scripts. |
+| **Generate DATBOX / scripts…** | `Ctrl+F5` | Generates DATBOX and the model/computation scripts. |
 | **Run computation** | `F5` | Opens the Compute tab and runs the chipy computation directly from the interface, in a separate process so the UI is not blocked. |
 | **Application journal** | `F7` | Shows the internal LMGC90_GUI Studio journal: unhandled errors, Python warnings, failed pylmgc90 calls. Useful to diagnose problems that do not show a visible message in the interface. |
 
@@ -112,20 +112,20 @@ To keep the same dimension throughout your project, use **Project → Set dimens
 
 ---
 
-#### 1.6 Tabs
+#### 1.6 Onglets (Tabs)
 
 | Action | Shortcut | Description |
 |--------|----------|-------------|
-| **Open** | — | Opens a specific tab from the full list. See section [Creation tabs](#4-creation-tabs-central-area). |
+| **Open tab…** | — | Opens a modelling tab from the list. See section [Creation tabs](#4-creation-tabs-central-area). |
 | **Close others** | — | Closes all open tabs except the active one. |
-| **Close all (except essential)** | — | Closes all non-essential tabs. |
+| **Close all (except essentials)** | — | Closes all non-essential tabs. |
 | **Default tabs** | `Ctrl+Alt+D` | Restores the default tab layout. |
 
 ---
 
 #### 1.7 Examples
 
-This menu has a single action, **Example library**, which opens a dialog where you can browse several examples under seven categories. Selecting an example loads its details in the right-hand pane.
+This menu has a single action, **Example library…** (`Ctrl+Shift+E`), which opens a dialog where you can browse the currently registered examples and categories. The catalogue can change as examples are added. Selecting an example loads its details in the right-hand pane.
 
 ![](../captures/biblio_exemples.png)
 
@@ -139,9 +139,9 @@ To load an example, select it and click **Load**. A further dialog lets you **re
 
 | Action | Description |
 |--------|-------------|
-| **Command palette** | Opens the command palette. |
-| **About** | Shows LMGC90_GUI Studio version information and dependencies. |
-| **Online help** | Opens the online documentation in the default browser. |
+| **Command palette…** | Opens the command palette. |
+| **About / shortcuts** | Shows LMGC90_GUI Studio version information and dependencies. |
+| **Documentation** | Opens the documentation in the default browser. |
 
 ---
 
@@ -157,7 +157,7 @@ The toolbar groups the most frequent actions for quick access:
 | **Open** | File → Open |
 | **Run computation** | Computation → Run computation |
 | **Save** | File → Save |
-| **Generate DATBOX/scripts** | Computation → Generate DATBOX/scripts |
+| **Generate DATBOX / scripts** | Computation → Generate DATBOX / scripts |
 | **Dynamic variables** | Tools → Dynamic variables |
 | **Command palette** | Help → Command palette |
 
@@ -186,7 +186,8 @@ Fixed area showing the **model tree**. It updates automatically after each creat
 
 ### 4. Creation tabs (central area)
 
-Main work area. Each tab is dedicated to a modelling step. To open a tab, use **Tabs → Open** and choose the desired tab.
+Main work area. Each tab is dedicated to a modelling step. To open a modelling
+tab, use **Onglets → Open tab…** and choose the desired tab.
 
 ![](../captures/onglets.png)
 
@@ -197,18 +198,23 @@ Main work area. Each tab is dedicated to a modelling step. To open a tab, use **
 | **Avatars** | `Ctrl+3` | Create standard rigid bodies: disk, jonc, polygon, rough wall, sphere, cylinder, polyhedron, etc. |
 | **Loops** | `Ctrl+4` | Parametric generation of avatar series: circle, grid, line, spiral or manual placement. |
 | **ForLoop** | `Ctrl+5` | Create For loops on your elements: materials, models, avatars, DOF, etc. |
-| **Granulometry** | `Ctrl+6` | Generate deposits with statistical radius distribution and gravity deposition. |
+| **Granulo** | `Ctrl+6` | Generate deposits with statistical radius distribution and gravity deposition. |
 | **Contact** | `Ctrl+7` | Define contact behaviour laws (Coulomb friction, cohesion, normal and tangential stiffness). |
 | **Visibility** | `Ctrl+8` | Create visibility tables that govern how avatars interact during the computation. |
 | **DOF** | `Ctrl+9` | Boundary conditions: imposed translations, locked rotations, imposed velocities, DOF couplings. |
 | **Post-pro** | — | Configure post-processing commands: energy balance, body tracking, field extraction. |
-| **3D Visualisation** | — | Interactive display of model avatars with navigation, selection and measurement modes. |
+| **Visualisation 3D** | — | Interactive display of model avatars with navigation, selection and measurement modes. |
 | **Groups** | — | Configure avatar groups. |
 | **Contactors** | — | Add/remove contactors on your avatars. |
-| **Deformable wizard** | — | Wizard for creating/importing deformable elements. |
-| **Masonry wizard** | — | Wizard for creating and configuring masonry elements. |
+| **Deformable** | — | Tab for opening the deformable-element wizard. |
+| **Masonry** | — | Tab for opening the masonry wizard. |
+| **Compute** | `F5` | Opens the computation tab and runs the configured chipy computation in a separate process. |
 
 > **Keyboard shortcuts:** keys `Ctrl+1` to `Ctrl+9` open the first nine tabs in the list directly.
+
+The default layout opens Materials, Models, Avatars, Contact, Visibility, DOF
+and Visualisation 3D. Other modelling tabs can be opened from **Onglets → Open
+tab…**; **Compute** is opened with `F5`.
 
 ---
 
@@ -264,15 +270,13 @@ Accessible via **Tools → Preferences** or the shortcut `Ctrl+,`. The preferenc
 | `Ctrl+S` | Save |
 | `Ctrl+Shift+S` | Save as… |
 | `Ctrl+Q` | Quit |
-| `Ctrl+Shift+N` | Project configuration wizard |
-| `Ctrl+Shift+G` | pylmgc90 granulometry wizard |
 | `Ctrl+Shift+D` | Deformable wizard |
 | `Ctrl+Shift+M` | Masonry wizard |
+| `Ctrl+Shift+E` | Example library |
 | `Ctrl+V` | Dynamic variables |
 | `Ctrl+,` | Preferences |
 | `Ctrl+F5` | Generate DATBOX / scripts |
 | `F5` | Run computation |
-| `F6` | View LMGC90 logs |
 | `F7` | Application journal |
 | `Ctrl+Alt+D` | Default tabs |
 | `Ctrl+1` … `Ctrl+9` | Open the corresponding tab |

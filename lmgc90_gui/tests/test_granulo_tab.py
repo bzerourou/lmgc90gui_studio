@@ -36,8 +36,10 @@ def test_state_refresh_preserves_valid_selections_and_parameter_values(qt_app):
     tab = create_granulo_tab()
     tab.bind_controller(controller)
     tab.on_state_changed()
-    tab.mat_combo.setCurrentText("MAT2")
-    tab.mod_combo.setCurrentText("MOD2")
+    selected_material = controller.project.materials[1].name
+    selected_model = controller.project.models[1].name
+    tab.mat_combo.setCurrentText(selected_material)
+    tab.mod_combo.setCurrentText(selected_model)
     tab.type_combo.setCurrentIndex(
         tab.type_combo.findData(AvatarType.RIGID_POLYGON),
     )
@@ -50,8 +52,8 @@ def test_state_refresh_preserves_valid_selections_and_parameter_values(qt_app):
 
     tab.on_state_changed()
 
-    assert tab.mat_combo.currentText() == "MAT2"
-    assert tab.mod_combo.currentText() == "MOD2"
+    assert tab.mat_combo.currentText() == selected_material
+    assert tab.mod_combo.currentText() == selected_model
     assert tab.type_combo.currentData() == AvatarType.RIGID_POLYGON
     assert tab.container.currentData() == "Disk2D"
     assert tab._param_widgets["r"].text() == "1.75"

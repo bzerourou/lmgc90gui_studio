@@ -9,7 +9,7 @@ A visibility table (see-table) declares a contactor pair that may interact, the 
 1. First create the avatars and populations that must interact.
 2. Ensure their materials and models are defined and, if needed, that their contactors are in **Contactors**.
 3. Create a law in **Contact**.
-4. Open **Tabs → Open → Visibility** (`Ctrl+8`).
+4. Open **Onglets → Open tab… → Visibility** (`Ctrl+8`).
 5. In **Candidate body**, choose the mobile body type. Choices follow the project dimension and the body types present.
 6. Choose **Candidate shape (mobile)**. The list prioritises real contactors of bodies compatible with the candidate role.
 7. Choose **Candidate colour**. For the selected shape, the application offers colours actually associated with those contactors.

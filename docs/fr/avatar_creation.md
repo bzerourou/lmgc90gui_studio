@@ -9,7 +9,7 @@ Chaque avatar est défini par un type, un centre, un matériau, un modèle et de
 
 ## Créer un avatar
 
-1. Ouvrez **Onglets → Ouvrir → Avatars** (`Ctrl+3`).
+1. Ouvrez **Onglets → Open tab… → Avatars** (`Ctrl+3`).
 2. Choisissez **Type**. Les types proposés sont adaptés à la dimension du projet.
 3. Renseignez **Center X** et **Center Y**. En 3D, renseignez aussi **Center Z** ; ce champ est inactif en 2D.
 4. Choisissez **Material** et **Model** dans les listes.

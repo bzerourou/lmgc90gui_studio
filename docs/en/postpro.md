@@ -6,7 +6,7 @@ The **Post-pro** tab adds extraction commands to the computation. It configures 
 
 ## Add a command
 
-1. Open **Tabs → Open → Post-pro**.
+1. Open **Onglets → Open tab… → Post-pro**.
 2. Choose a **Command** value or type the name of a command accepted by your LMGC90 installation.
 3. Set **Step**, the write frequency.
 4. Choose **Target type**: `global`, `avatar` or `group`.

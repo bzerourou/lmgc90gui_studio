@@ -7,7 +7,7 @@ Contactors define the shapes through which an avatar takes part in contact detec
 ## Add a contactor
 
 1. First create the avatar in **Avatars**. An empty or meshed avatar is a common case, but rigid bodies can also receive additional compatible contactors.
-2. Open **Tabs → Open → Contactors**.
+2. Open **Onglets → Open tab… → Contactors**.
 3. In **Select avatar**, choose the body to modify.
 4. In **Shape**, choose one of the offered shapes. The list depends on the avatar type and the project dimension; do not use a contactor from another dimension.
 5. Enter **Color**. The colour code identifies the contactor in visibility tables; use the same code in both places.

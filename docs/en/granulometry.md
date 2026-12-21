@@ -8,7 +8,7 @@ The **Granulo** tab generates a population of particles whose radii lie between 
 
 1. Create a material compatible with the grains in **Materials**.
 2. Create a rigid model suited to the dimension (`MECAx` with `Rxx2D` or `Rxx3D`) in **Models**.
-3. Open **Tabs → Open → Granulo** (`Ctrl+6`).
+3. Open **Onglets → Open tab… → Granulo** (`Ctrl+6`).
 
 ## Configure the deposit
 
@@ -36,7 +36,7 @@ The **Granulo** tab generates a population of particles whose radii lie between 
 3. Check the confirmation message.
 4. The list shows created populations as `[SoA]` with their size, type and group. Distribution-only entries are marked `[dist]`.
 5. To remove a population, select it in the list then click **Delete selection**.
-6. Open **3D Visualisation** and click **Refresh scene** to see the population.
+6. Open **Visualisation 3D** and click **Refresh** to see the population.
 
 Deletion applies to a population; check the selected row before confirming.
 

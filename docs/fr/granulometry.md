@@ -8,7 +8,7 @@ L’onglet **Granulo** génère une population de particules dont les rayons son
 
 1. Créez un matériau compatible avec les grains dans **Materials**.
 2. Créez un modèle rigide adapté à la dimension (`MECAx` avec `Rxx2D` ou `Rxx3D`) dans **Models**.
-3. Ouvrez **Onglets → Ouvrir → Granulo** (`Ctrl+6`).
+3. Ouvrez **Onglets → Open tab… → Granulo** (`Ctrl+6`).
 
 ## Régler le dépôt
 
@@ -36,7 +36,7 @@ L’onglet **Granulo** génère une population de particules dont les rayons son
 3. Vérifiez le message de confirmation.
 4. La liste présente les populations créées sous la forme `[SoA]` avec leur effectif, leur type et leur groupe. Les distributions seules sont repérées par `[dist]`.
 5. Pour retirer une population, sélectionnez-la dans la liste puis cliquez sur **Supprimer sélection**.
-6. Ouvrez **Visualisation 3D** et cliquez sur **Rafraîchir la scène** pour voir la population.
+6. Ouvrez **Visualisation 3D** et cliquez sur **Refresh** pour voir la population.
 
 La suppression proposée concerne une population ; vérifiez la ligne sélectionnée avant de valider.
 

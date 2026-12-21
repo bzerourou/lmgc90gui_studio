@@ -5,7 +5,7 @@ L’onglet **Models** associe une famille physique et un élément fini à une d
 
 ## Créer un modèle
 
-1. Ouvrez **Onglets → Ouvrir → Models** (`Ctrl+2`).
+1. Ouvrez **Onglets → Open tab… → Models** (`Ctrl+2`).
 2. Saisissez un **Name** de cinq caractères maximum. Une proposition de nom peut apparaître automatiquement.
 3. Choisissez **Physics** : `MECAx`, `THERx`, `POROx` ou `MULTI`.
 4. Choisissez **Element** dans la liste. Elle est actualisée selon la physique et la dimension du projet.
@@ -112,34 +112,39 @@ Les quatre physiques sont toutes implémentées dans LMGC90_GUI Studio.
 
 >**Remarque** : Si vous devez changer la dimension du projet, passez par **Project → Set dimension…** et examinez l’avertissement avant de confirmer. Le changement ne convertit pas automatiquement les modèles ou avatars existants.
  
+Les noms d'options thermiques ci-dessous reflètent le catalogue de
+compatibilité actuellement embarqué. Le catalogue runtime actif peut proposer
+d'autres choix ; l'onglet Models affiche les options disponibles dans
+l'environnement courant.
+
 ### THERx — Éléments thermiques 2D
  
 | Élément | Nœuds | Ordre | Options thermiques spécifiques |
 |---------|-------|-------|-------------------------------|
 | `Rxx2D` | 1 | — | aucune |
-| `T3xxx` | 3 | 1 | `capacity_storage`, `formulation`, `convection_type` |
-| `T6xxx` | 6 | 2 | `capacity_storage`, `formulation`, `convection_type` |
-| `DKTxx` | 3 | 1 | `capacity_storage`, `formulation`, `convection_type` |
-| `Q4xxx` | 4 | 1 | `capacity_storage`, `formulation`, `convection_type` |
-| `Q4P0x` | 4 | 1 | `capacity_storage`, `formulation`, `convection_type` |
-| `Q8xxx` | 8 | 2 | `capacity_storage`, `formulation`, `convection_type` |
-| `Q8Rxx` | 8 | 2 | `capacity_storage`, `formulation`, `convection_type` |
-| `SPRG2` | 2 | 1 | `capacity_storage` uniquement |
-| `S2xth` | 2 | 1 | `capacity_storage`, `formulation`, `convection_type` |
+| `T3xxx` | 3 | 1 | `capacity_storage`, `formulation`, `convection_type`, `external_model` |
+| `T6xxx` | 6 | 2 | `capacity_storage`, `formulation`, `convection_type`, `external_model` |
+| `DKTxx` | 3 | 1 | `capacity_storage`, `formulation`, `convection_type`, `external_model` |
+| `Q4xxx` | 4 | 1 | `capacity_storage`, `formulation`, `convection_type`, `external_model` |
+| `Q4P0x` | 4 | 1 | `capacity_storage`, `formulation`, `convection_type`, `external_model` |
+| `Q8xxx` | 8 | 2 | `capacity_storage`, `formulation`, `convection_type`, `external_model` |
+| `Q8Rxx` | 8 | 2 | `capacity_storage`, `formulation`, `convection_type`, `external_model` |
+| `SPRG2` | 2 | 1 | Options thermiques ci-dessus + `discrete` |
+| `S2xth` | 2 | 1 | `capacity_storage`, `formulation`, `convection_type`, `external_model` |
  
 ### THERx — Éléments thermiques 3D
  
 | Élément | Nœuds | Ordre | Options thermiques spécifiques |
 |---------|-------|-------|-------------------------------|
 | `Rxx3D` | 1 | — | aucune |
-| `TE4xx` | 4 | 1 | `capacity_storage`, `formulation`, `convection_type` |
-| `TE10x` | 10 | 2 | `capacity_storage`, `formulation`, `convection_type` |
-| `H8xxx` | 8 | 1 | `capacity_storage`, `formulation`, `convection_type` |
-| `H20xx` | 20 | 2 | `capacity_storage`, `formulation`, `convection_type` |
-| `H20Rx` | 20 | 2 | `capacity_storage`, `formulation`, `convection_type` |
-| `PRI6x` | 6 | 1 | `capacity_storage`, `formulation`, `convection_type` |
-| `PRI15` | 15 | 2 | `capacity_storage`, `formulation`, `convection_type` |
-| `SPRG3` | 2 | 1 | `capacity_storage` uniquement |
+| `TE4xx` | 4 | 1 | `capacity_storage`, `formulation`, `convection_type`, `external_model` |
+| `TE10x` | 10 | 2 | `capacity_storage`, `formulation`, `convection_type`, `external_model` |
+| `H8xxx` | 8 | 1 | `capacity_storage`, `formulation`, `convection_type`, `external_model` |
+| `H20xx` | 20 | 2 | `capacity_storage`, `formulation`, `convection_type`, `external_model` |
+| `H20Rx` | 20 | 2 | `capacity_storage`, `formulation`, `convection_type`, `external_model` |
+| `PRI6x` | 6 | 1 | `capacity_storage`, `formulation`, `convection_type`, `external_model` |
+| `PRI15` | 15 | 2 | `capacity_storage`, `formulation`, `convection_type`, `external_model` |
+| `SPRG3` | 2 | 1 | Options thermiques ci-dessus + `discrete` |
  
 ### POROx — Éléments poromécaniques (éléments mixtes déplacement-pression)
  

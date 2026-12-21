@@ -7,7 +7,7 @@ L’onglet **ForLoop** répète une opération à partir d’une plage de valeur
 ## Préparer la boucle
 
 1. Créez les objets de base dont la cible dépend. Par exemple, une boucle d’avatars nécessite un avatar modèle ; une boucle de matériaux nécessite un matériau existant.
-2. Ouvrez **Onglets → Ouvrir → ForLoop**.
+2. Ouvrez **Onglets → Open tab… → ForLoop**.
 3. Choisissez **Cible de la boucle**.
 4. Renseignez **Variable**. Le nom `i` est proposé par défaut ; les expressions du formulaire peuvent employer cette variable.
 5. Saisissez **start**, **stop (exclu)** et **step**.

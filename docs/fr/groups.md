@@ -6,7 +6,7 @@ L’onglet **Groups** permet de réunir plusieurs avatars sous un même nom. Un 
 
 ## Créer un groupe
 
-1. Ouvrez **Onglets → Ouvrir → Groups**.
+1. Ouvrez **Onglets → Open tab… → Groups**.
 2. Dans **Members**, sélectionnez les avatars à inclure. La sélection multiple est activée ; cliquez sur un avatar sélectionné pour le désélectionner.
 3. Saisissez un nom dans le champ **group name**. L’application propose un nom unique si le champ est vide.
 4. Cliquez sur **New / Update**.
