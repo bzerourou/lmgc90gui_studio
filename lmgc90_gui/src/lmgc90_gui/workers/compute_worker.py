@@ -36,8 +36,18 @@ def create_compute_worker(
             if self._proc and self._proc.poll() is None:
                 try:
                     self._proc.terminate()
+                    try:
+                        self._proc.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        self._proc.kill()
+                        self._proc.wait(timeout=5)
                 except Exception:
-                    pass
+                    if self._proc.poll() is None:
+                        try:
+                            self._proc.kill()
+                            self._proc.wait(timeout=5)
+                        except Exception:
+                            pass
 
         def run(self) -> None:
             script = self.work_dir / self.command_script

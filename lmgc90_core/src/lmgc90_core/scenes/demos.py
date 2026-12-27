@@ -445,8 +445,9 @@ def cluster_pile(project: Project) -> None:
     from ..entities import DOFOperation
 
     ensure_rigid_2d(project, density=2400.0)
-    floor = project.add(smooth_wall(
-        l=3.0, h=0.1, center=[0.0, -0.05], model="rigid", material="TDURx", color="GRAYx"))
+    floor = project.add(jonc(
+        axe1=1.5, axe2=0.05, center=[0.0, -0.05],
+        model="rigid", material="TDURx", color="GRAYx"))
     project.add(DOFOperation(
         operation_type="imposeDrivenDof",
         target_type="avatar",
@@ -641,8 +642,9 @@ def dumbbell(project: Project) -> None:
         ],
     )
     project.add(av)
-    floor = project.add(smooth_wall(
-        l=2.0, h=0.1, center=[0.0, -0.05], model="rigid", material="TDURx", color="GRAYx"))
+    floor = project.add(jonc(
+        axe1=2.0, axe2=0.1, center=[0.0, -0.05],
+        model="rigid", material="TDURx", color="GRAYx"))
     project.add(DOFOperation(
         operation_type="imposeDrivenDof", target_type="avatar",
         target_value=floor.avatar_id,
@@ -923,6 +925,7 @@ def deformable_drop(project: Project) -> None:
     """Corps déformable (maillage rectangle) tombant sur un sol rigide."""
     from ..entities import DOFOperation
 
+    project.dynamic_vars["gravity"] = [0.0, -9.81]
     # ELAS material + FEM model + rigid floor
     project.add(Material(name="ELAS1", material_type=MaterialType.ELAS, density=2700.0, properties={"young": 70e9, "nu": 0.3, "elas": "standard", "anisotropy": "isotropic"}))
     project.add(Material(name="TDURx", material_type=MaterialType.RIGID, density=2500.0))
@@ -936,8 +939,9 @@ def deformable_drop(project: Project) -> None:
         model="femxx", material="ELAS1", color="CYANx", mesh_type="2T3",
         contactors=[{"shape": "CLxxx", "color": "CYANx", "group": "down", "params": {}}],
     ))
-    floor = project.add(smooth_wall(
-        l=3.0, h=0.1, center=[0.0, -0.05], model="rigid", material="TDURx", color="GRAYx"))
+    floor = project.add(jonc(
+        axe1=1.5, axe2=0.05, center=[0.0, -0.05],
+        model="rigid", material="TDURx", color="GRAYx"))
     project.add(DOFOperation(
         operation_type="imposeDrivenDof", target_type="avatar",
         target_value=floor.avatar_id,
@@ -956,6 +960,7 @@ def deformable_impact(project: Project) -> None:
     """Bloc déformable + sol, maillage plus fin + contacteur CLxxx (impact)."""
     from ..entities import DOFOperation
 
+    project.dynamic_vars["gravity"] = [0.0, -9.81]
     project.add(Material(name="ELAS1", material_type=MaterialType.ELAS, density=2700.0, properties={"young": 70e9, "nu": 0.3, "elas": "standard", "anisotropy": "isotropic"}))
     project.add(Material(name="TDURx", material_type=MaterialType.RIGID, density=2500.0))
     project.add(Model(name="femxx", physics="MECAx", element="T3xxx", dimension=2, options={"anisotropy": "iso__", "kinematic": "small", "formulation": "UpdtL", "mass_storage": "lump_", "material": "elas_", "external_model": "no___"}))
@@ -967,8 +972,9 @@ def deformable_impact(project: Project) -> None:
         model="femxx", material="ELAS1", color="CYANx", mesh_type="2T3",
         contactors=[{"shape": "CLxxx", "color": "CYANx", "group": "down", "params": {}}],
     ))
-    floor = project.add(smooth_wall(
-        l=3.0, h=0.1, center=[0.0, -0.05], model="rigid", material="TDURx", color="GRAYx"))
+    floor = project.add(jonc(
+        axe1=1.5, axe2=0.05, center=[0.0, -0.05],
+        model="rigid", material="TDURx", color="GRAYx"))
     project.add(DOFOperation(
         operation_type="imposeDrivenDof", target_type="avatar",
         target_value=floor.avatar_id,

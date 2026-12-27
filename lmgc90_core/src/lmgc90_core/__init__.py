@@ -41,7 +41,7 @@ from .types import (
 from .validate import compatible_contactors, is_shape_compatible
 
 
-__version__ = "0.8.1"
+__version__ = "0.8.2"
 
 __all__ = [
     "Project", "pre",

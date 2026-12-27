@@ -14,6 +14,25 @@ def test_scene_star_import_exports_every_scene_builder():
     }.issubset(namespace)
 
 
+def test_deformable_falling_scenes_export_downward_gravity():
+    for builder in (scenes.deformable_drop, scenes.deformable_impact):
+        project = Project(name=builder.__name__, dimension=2)
+        builder(project)
+
+        assert project.dynamic_vars["gravity"] == [0.0, -9.81]
+        assert "gravy=[0.0, -9.81, 0.0]" in project.to_pre_script()
+        floor = next(
+            avatar for avatar in project.avatars
+            if avatar.color == "GRAYx"
+        )
+        assert floor.avatar_type == AvatarType.RIGID_JONC
+        assert any(
+            rule.antagonist_contactor == "JONCx"
+            and rule.antagonist_color == floor.color
+            for rule in project.visibility
+        )
+
+
 def test_hopper_visibility_rule_matches_polygon_walls():
     project = Project()
     scenes.hopper_discharge(project)
@@ -31,6 +50,24 @@ def test_hopper_visibility_rule_matches_polygon_walls():
         and rule.antagonist_color == "GRAYx"
     )
     assert wall_rule.antagonist_contactor == "POLYG"
+
+
+def test_dumbbell_matches_jonc_foundation_contactor():
+    project = Project()
+    scenes.dumbbell(project)
+
+    floor = next(
+        avatar for avatar in project.avatars
+        if avatar.avatar_type == AvatarType.RIGID_JONC
+    )
+    assert floor.axis["axe1"] == 2.0
+
+    rules = {
+        (rule.candidate_contactor, rule.antagonist_contactor,
+         rule.candidate_color, rule.antagonist_color)
+        for rule in project.visibility
+    }
+    assert ("DISKx", "JONCx", "VIOLx", "GRAYx") in rules
 
 
 def test_avalanche_uses_rigid_jonc_for_disk_contacts():

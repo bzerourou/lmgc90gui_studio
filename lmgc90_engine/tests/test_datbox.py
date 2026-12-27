@@ -43,6 +43,29 @@ def test_write_datbox_passes_path_when_supported(tmp_path, monkeypatch):
     assert calls[0][-1] == str(result)
 
 
+def test_write_datbox_passes_project_gravity_when_supported(tmp_path, monkeypatch):
+    calls = []
+
+    def write_datbox(
+        *, dim, mats, mods, tacts, sees, bodies, post, datbox_path, gravy=None,
+    ):
+        calls.append(gravy)
+
+    monkeypatch.setitem(
+        sys.modules,
+        "pylmgc90",
+        SimpleNamespace(pre=SimpleNamespace(writeDatbox=write_datbox)),
+    )
+    project = SimpleNamespace(
+        dimension=2,
+        dynamic_vars={"gravity": [0.0, -9.81]},
+    )
+
+    datbox.write_datbox(_scene(), tmp_path / "DATBOX", project=project)
+
+    assert calls == [[0.0, -9.81, 0.0]]
+
+
 def test_write_datbox_legacy_api_runs_in_subprocess_cwd(tmp_path, monkeypatch):
     run_calls = []
 

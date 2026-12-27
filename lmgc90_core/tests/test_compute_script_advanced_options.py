@@ -129,6 +129,19 @@ def test_advanced_routine_options_are_emitted_when_enabled():
     )
     for call in expected_calls:
         assert call in script
+    assert script.count("chipy.AssembleMechanicalLHS()") == 2
+    assert script.count("chipy.AssembleMechanicalRHS()") == 1
+    assert script.count("chipy.UpdateStep()") == 1
+    assert script.count("chipy.ComputeDof()") == 1
+    assert "chipy.mecaMAILx_UpdateStep()" not in script
+    assert "chipy.mecaMAILx_UpdateDof()" not in script
+    assert "chipy.mecaMAILx_UpdateBulk()" not in script
+    assert "chipy.therMAILx_UpdateThermDof()" not in script
+    assert "chipy.therMAILx_UpdateThermBulk()" not in script
+    assert "chipy.poroMAILx_UpdateDof()" not in script
+    assert "chipy.poroMAILx_UpdateBulk()" not in script
+    assert "chipy.therMAILx_UpdateStep()" not in script
+    assert "chipy.poroMAILx_UpdateStep()" not in script
 
 
 @pytest.mark.parametrize(
@@ -155,9 +168,62 @@ def test_direct_compute_script_generation_enables_fem_for_inferred_mesh(generate
     script = generate(project)
 
     assert "chipy.ReadDatbox(deformable=True)" in script
-    assert "chipy.mecaMAILx_ComputeFext()" in script
-    assert "chipy.mecaMAILx_ComputeBulk()" in script
-    assert "chipy.mecaMAILx_ComputeFreeVelocity()" in script
+    assert "chipy.ComputeMass()" in script
+    assert "chipy.ComputeFext()" in script
+    assert "chipy.ComputeBulk()" in script
+    assert "chipy.ComputeFreeVelocity()" in script
+    assert "chipy.AssembleMechanicalLHS()" in script
+    assert "chipy.AssembleMechanicalRHS()" in script
+    assert script.count("chipy.AssembleMechanicalLHS()") == 1
+    assert script.count("chipy.AssembleMechanicalRHS()") == 1
+    mass = script.index("chipy.ComputeMass()")
+    initial_bulk = script.index("chipy.ComputeBulk()")
+    initial_lhs = script.index("chipy.AssembleMechanicalLHS()")
+    loop_bulk = script.index("chipy.ComputeBulk()", initial_bulk + 1)
+    loop_rhs = script.index("chipy.AssembleMechanicalRHS()")
+    free_velocity = script.index("chipy.ComputeFreeVelocity()")
+    assert mass < initial_bulk < initial_lhs < loop_bulk < loop_rhs < free_velocity
+    assert "chipy.mecaMAILx_ComputeMass()" not in script
+    assert "chipy.mecaMAILx_ComputeFext()" not in script
+    assert "chipy.mecaMAILx_ComputeBulk()" not in script
+    assert "chipy.mecaMAILx_ComputeFreeVelocity()" not in script
+    assert "chipy.mecaMAILx_ComputeDof()" not in script
+    assert script.count("chipy.WriteDisplayFiles(freq_display)") == 1
+
+
+def test_mailx_visualization_uses_supported_generic_write_display():
+    project = Project(name="mailx_visualization", dimension=2)
+    script = ComputeScriptGenerator(project).generate_string({
+        "use_RBDY2": False,
+        "use_mecaMAILx": True,
+        "use_therMAILx": True,
+        "use_poroMAILx": True,
+        "visu_mecaMAILx": True,
+        "visu_therMAILx": True,
+        "visu_poroMAILx": True,
+        "display_in_loop": True,
+    })
+
+    assert "chipy.WriteDisplayFiles(freq_display)" in script
+    assert script.count("chipy.WriteDisplayFiles(freq_display)") == 1
+    assert "chipy.mecaMAILx_WriteDisplayFiles" not in script
+    assert "chipy.therMAILx_WriteDisplayFiles" not in script
+    assert "chipy.poroMAILx_WriteDisplayFiles" not in script
+
+
+def test_mailx_visualization_outside_loop_uses_supported_generic_write_display():
+    project = Project(name="mailx_visualization_after", dimension=2)
+    script = ComputeScriptGenerator(project).generate_string({
+        "use_RBDY2": False,
+        "use_mecaMAILx": True,
+        "visu_mecaMAILx": True,
+        "display_in_loop": False,
+    })
+
+    assert "chipy.WriteDisplayFiles(1)" in script
+    assert script.count("chipy.WriteDisplayFiles(1)") == 1
+    assert "chipy.mecaMAILx_WriteDisplayFiles" not in script
+    assert "chipy.RBDY2_WriteDisplayFiles" not in script
 
 
 def test_advanced_calls_are_absent_by_default():

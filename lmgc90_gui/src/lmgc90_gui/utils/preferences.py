@@ -25,8 +25,6 @@ class Preferences:
     gs_it1: int = CHIPY_DEFAULTS["gs_it1"]
     gs_it2: int = CHIPY_DEFAULTS["gs_it2"]
     norm: str = CHIPY_DEFAULTS["norm"]
-    deformable: bool = CHIPY_DEFAULTS["deformable"]
-    disable_log: bool = CHIPY_DEFAULTS["disable_log"]
     auto_detect_contactors: bool = False
     freq_write: int = CHIPY_DEFAULTS["freq_write"]
     freq_display: int = CHIPY_DEFAULTS["freq_display"]
@@ -83,10 +81,12 @@ class Preferences:
             "freq_write": self.freq_write,
             "freq_display": self.freq_display,
             "solver_type": self.solver_type,
-            "deformable": self.deformable,
-            "disable_log": self.disable_log,
         }
-        params.update(self.chipy_options or {})
+        params.update({
+            key: value
+            for key, value in (self.chipy_options or {}).items()
+            if key != "deformable"
+        })
         params["use_SelectProx_macro"] = not self.auto_detect_contactors
         return params
 
@@ -100,8 +100,14 @@ class Preferences:
         # ensure list type
         if "recent_projects" in cleaned and not isinstance(cleaned["recent_projects"], list):
             cleaned["recent_projects"] = list(cleaned["recent_projects"] or [])
-        if not isinstance(cleaned.get("chipy_options", {}), dict):
-            cleaned["chipy_options"] = {}
+        options = cleaned.get("chipy_options", {})
+        if not isinstance(options, dict):
+            options = {}
+        cleaned["chipy_options"] = {
+            key: value for key, value in options.items() if key != "deformable"
+        }
+        if "disable_log" in data and "disable_log" not in cleaned["chipy_options"]:
+            cleaned["chipy_options"]["disable_log"] = bool(data["disable_log"])
         return cls(**cleaned)
 
     def remember_project(self, path: str | Path) -> None:

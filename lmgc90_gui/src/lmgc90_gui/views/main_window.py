@@ -677,6 +677,9 @@ def create_main_window(controller: Optional[ProjectController] = None):
                     pass
 
         def closeEvent(self, event) -> None:
+            compute_tab = getattr(self, "compute_tab", None)
+            if compute_tab is not None and getattr(compute_tab, "_run_active", False):
+                compute_tab._stop()
             if (
                 self.controller.modified
                 and self.controller.filepath is not None

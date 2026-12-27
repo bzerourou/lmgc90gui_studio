@@ -37,6 +37,7 @@ _CHIPY_REQUIRED_POSITIONAL_ARITY = {
     # are documented by the Chipy routines UI but cannot be introspected there.
     "RBDY2_GetBodyVector": 2,
     "RBDY3_GetBodyVector": 2,
+    "CircularSelection": (3, 3),
 }
 
 
@@ -344,6 +345,7 @@ class ComputeScriptGenerator:
             p.get('use_mecaMAILx')
             or p.get('use_therMAILx')
             or p.get('use_poroMAILx')
+            or p.get('use_multiMAILx')
         ):
             p['deformable'] = True
         buf = StringIO()
@@ -369,7 +371,10 @@ class ComputeScriptGenerator:
         use_mecaMAILx = p['use_mecaMAILx'] and deformable
         use_therMAILx = p['use_therMAILx'] and deformable
         use_poroMAILx = p['use_poroMAILx'] and deformable
-        any_FEM     = use_mecaMAILx or use_therMAILx or use_poroMAILx
+        use_multiMAILx = p['use_multiMAILx'] and deformable
+        any_FEM     = (
+            use_mecaMAILx or use_therMAILx or use_poroMAILx or use_multiMAILx
+        )
 
         visibility = getattr(self.project, 'visibility', None) or ()
         detector_flags = {
@@ -528,11 +533,10 @@ class ComputeScriptGenerator:
         w("chipy.utilities_logMes('COMPUTE MASS')\n")
         w('chipy.ComputeMass()\n')
         if use_mecaMAILx:
-            w('chipy.mecaMAILx_ComputeMass()\n')
+            w('chipy.ComputeBulk()\n')
+            w('chipy.AssembleMechanicalLHS()\n')
         if use_therMAILx:
             w('chipy.therMAILx_ComputeMass()\n')
-        if use_poroMAILx:
-            w('chipy.poroMAILx_ComputeMass()\n')
         w('\n')
 
         # ── Helpers locaux ────────────────────────────────────────────────────
@@ -678,6 +682,16 @@ class ComputeScriptGenerator:
 
             if expected_arity is None:
                 expected_arity = metadata.get("arity")
+            if isinstance(expected_arity, tuple) and len(expected_arity) == 2:
+                minimum_arity, maximum_arity = expected_arity
+                if actual_arity < minimum_arity or actual_arity > maximum_arity:
+                    raise ValueError(
+                        f"inspection routine {func} requires "
+                        f"{minimum_arity} to {maximum_arity} positional "
+                        f"arguments, but the generated call supplies "
+                        f"{actual_arity}"
+                    )
+                return inspection_statement(entry, self._NO_ID_FUNCS)
             if isinstance(expected_arity, int) and actual_arity != expected_arity:
                 raise ValueError(
                     f"inspection routine {func} requires {expected_arity} "
@@ -1018,31 +1032,38 @@ class ComputeScriptGenerator:
             w(ind + f'        chipy.{_rbdy_prefix}_SetVisible(_bnum)\n')
             w('\n')
 
-        # a. FreeVelocity corps rigides
-        if use_RBDY2:
-            L("chipy.utilities_logMes('COMPUTE Fext/Fint - RBDY2')")
+        # Macros dispatch to the active rigid and MAILx body families. Calling
+        # per-family routines as well would evaluate the same state twice.
+        if use_RBDY2 or use_RBDY3 or any_FEM:
+            if use_RBDY2:
+                body_family = 'RBDY2'
+            elif use_RBDY3:
+                body_family = 'RBDY3'
+            else:
+                body_family = 'MAILx'
+            L(f"chipy.utilities_logMes('COMPUTE Fext/Fint - {body_family}')")
             L('chipy.ComputeFext()')
             L('chipy.ComputeBulk()')
-            L("chipy.utilities_logMes('COMPUTE Free Velocity - RBDY2')")
-            L('chipy.ComputeFreeVelocity()')
-        if use_RBDY3:
-            # Macros route to RBDY3_* when SetDimension(3); same path as official one_step
-            L("chipy.utilities_logMes('COMPUTE Fext/Fint - RBDY3')")
-            L('chipy.ComputeFext()')
-            L('chipy.ComputeBulk()')
-            L("chipy.utilities_logMes('COMPUTE Free Velocity - RBDY3')")
+            if use_mecaMAILx:
+                if p.get('advanced_assemble_mechanical'):
+                    L('chipy.AssembleMechanicalLHS()')
+                L('chipy.AssembleMechanicalRHS()')
+            if use_poroMAILx and p.get('advanced_assemble_poro'):
+                L('chipy.AssemblePoroLHS()')
+                L('chipy.AssemblePoroRHS()')
+            if (
+                p.get('advanced_assemble_multi')
+                and deformable
+                and p.get('physics') == 'THMx'
+            ):
+                L('chipy.AssembleMultiLHS()')
+                L('chipy.AssembleMultiRHS()')
+            L(f"chipy.utilities_logMes('COMPUTE Free Velocity - {body_family}')")
             L('chipy.ComputeFreeVelocity()')
         w('\n')
 
-        # b. FreeVelocity deformables
-        if use_mecaMAILx:
-            L("chipy.utilities_logMes('mecaMAILx - assembly + FreeVelocity')")
-            L('chipy.mecaMAILx_ComputeFext()')
-            L('chipy.mecaMAILx_ComputeBulk()')
-            if p.get('advanced_assemble_mechanical'):
-                L('chipy.AssembleMechanicalLHS()')
-                L('chipy.AssembleMechanicalRHS()')
-            L('chipy.mecaMAILx_ComputeFreeVelocity()')
+        # Thermal routines use dedicated flux/free-velocity calls in addition
+        # to the general mechanical macros.
         if use_therMAILx:
             L("chipy.utilities_logMes('therMAILx - flux + FreeVelocity')")
             L('chipy.therMAILx_ComputeFext()')
@@ -1051,21 +1072,6 @@ class ComputeScriptGenerator:
                 L('chipy.AssembleThermalLHS()')
                 L('chipy.AssembleThermalRHS()')
             L('chipy.therMAILx_ComputeFreeVelocity()')
-        if use_poroMAILx:
-            L("chipy.utilities_logMes('poroMAILx - pression + FreeVelocity')")
-            L('chipy.poroMAILx_ComputeFext()')
-            L('chipy.poroMAILx_ComputeBulk()')
-            if p.get('advanced_assemble_poro'):
-                L('chipy.AssemblePoroLHS()')
-                L('chipy.AssemblePoroRHS()')
-            L('chipy.poroMAILx_ComputeFreeVelocity()')
-        if (
-            p.get('advanced_assemble_multi')
-            and deformable
-            and p.get('physics') == 'THMx'
-        ):
-            L('chipy.AssembleMultiLHS()')
-            L('chipy.AssembleMultiRHS()')
         if any_FEM:
             w('\n')
 
@@ -1097,21 +1103,11 @@ class ComputeScriptGenerator:
         # f. ComputeDof + UpdateStep
         L("chipy.utilities_logMes('COMPUTE DOF')")
         L('chipy.ComputeDof()')
-        if use_mecaMAILx:
-            L('chipy.mecaMAILx_ComputeDof()')
         if use_therMAILx:
             L('chipy.therMAILx_ComputeDof()')
-        if use_poroMAILx:
-            L('chipy.poroMAILx_ComputeDof()')
         w('\n')
         L("chipy.utilities_logMes('UPDATE DOF')")
         L('chipy.UpdateStep()')
-        if use_mecaMAILx:
-            L('chipy.mecaMAILx_UpdateStep()')
-        if use_therMAILx:
-            L('chipy.therMAILx_UpdateStep()')
-        if use_poroMAILx:
-            L('chipy.poroMAILx_UpdateStep()')
         if p.get('advanced_compute_rnod'):
             L('chipy.ComputeRnod()')
         w('\n')
@@ -1213,24 +1209,7 @@ class ComputeScriptGenerator:
         # Visualisation dans la boucle
         if p.get('display_in_loop', True):
             L("chipy.utilities_logMes('VISU & POSTPRO')")
-            wrote_visu = False
-            if p.get('visu_RBDY2') and use_RBDY2:
-                L('chipy.WriteDisplayFiles(freq_display)')
-                wrote_visu = True
-            if p.get('visu_RBDY3') and use_RBDY3:
-                L('chipy.WriteDisplayFiles(freq_display)')
-                wrote_visu = True
-            if p.get('visu_mecaMAILx') and use_mecaMAILx:
-                L('chipy.mecaMAILx_WriteDisplayFiles(freq_display)')
-                wrote_visu = True
-            if p.get('visu_therMAILx') and use_therMAILx:
-                L('chipy.therMAILx_WriteDisplayFiles(freq_display)')
-                wrote_visu = True
-            if p.get('visu_poroMAILx') and use_poroMAILx:
-                L('chipy.poroMAILx_WriteDisplayFiles(freq_display)')
-                wrote_visu = True
-            if not wrote_visu:
-                L('chipy.WriteDisplayFiles(freq_display)')
+            L('chipy.WriteDisplayFiles(freq_display)')
             L('chipy.WritePostproFiles()')
             w('\n')
 
@@ -1321,16 +1300,14 @@ class ComputeScriptGenerator:
         # ── 9. Visualisation hors-boucle ──────────────────────────────────────
         if not p.get('display_in_loop', True):
             w('# ── Visualisation finale (hors boucle) ──────────────────\n')
-            if p.get('visu_RBDY2') and use_RBDY2:
-                w('chipy.RBDY2_WriteDisplayFiles(1)\n')
-            if p.get('visu_RBDY3') and use_RBDY3:
-                w('chipy.RBDY3_WriteDisplayFiles(1)\n')
-            if p.get('visu_mecaMAILx') and use_mecaMAILx:
-                w('chipy.mecaMAILx_WriteDisplayFiles(1)\n')
-            if p.get('visu_therMAILx') and use_therMAILx:
-                w('chipy.therMAILx_WriteDisplayFiles(1)\n')
-            if p.get('visu_poroMAILx') and use_poroMAILx:
-                w('chipy.poroMAILx_WriteDisplayFiles(1)\n')
+            if any((
+                (p.get('visu_RBDY2') and use_RBDY2),
+                (p.get('visu_RBDY3') and use_RBDY3),
+                (p.get('visu_mecaMAILx') and use_mecaMAILx),
+                (p.get('visu_therMAILx') and use_therMAILx),
+                (p.get('visu_poroMAILx') and use_poroMAILx),
+            )):
+                w('chipy.WriteDisplayFiles(1)\n')
             w('chipy.WritePostproFiles()\n')
             w('\n')
 

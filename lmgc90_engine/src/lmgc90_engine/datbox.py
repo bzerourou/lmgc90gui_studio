@@ -8,7 +8,7 @@ import sys
 from typing import Optional, Union
 
 from lmgc90_core.numpy_compat import patch_numpy_cross
-from lmgc90_core.pre_script import emit_pre
+from lmgc90_core.pre_script import emit_pre, project_gravity
 from lmgc90_core.project import Project
 
 from .errors import DatboxError, PylmgcNotAvailable
@@ -43,7 +43,7 @@ def write_datbox(
     try:
         parameters = inspect.signature(pre.writeDatbox).parameters
         if "datbox_path" in parameters:
-            pre.writeDatbox(
+            write_options = dict(
                 dim=dim,
                 mats=scene.materials_container,
                 mods=scene.models_container,
@@ -53,6 +53,11 @@ def write_datbox(
                 post=scene.posts_container,
                 datbox_path=str(out),
             )
+            if project is not None and "gravy" in parameters:
+                gravity = project_gravity(project)
+                if gravity is not None:
+                    write_options["gravy"] = gravity
+            pre.writeDatbox(**write_options)
         else:
             if project is None:
                 raise DatboxError(

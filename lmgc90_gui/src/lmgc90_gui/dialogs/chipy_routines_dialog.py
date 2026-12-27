@@ -495,8 +495,9 @@ class ChipyRoutinesDialog(QDialog, BaseTab):
             vb.addWidget(group)
 
         add_group("Assemblage explicite par physique (MAILx)", [
-            ("advanced_assemble_mechanical", "AssembleMechanicalLHS / RHS",
-             "Appels explicites a chaque pas, uniquement si mecaMAILx est actif."),
+            ("advanced_assemble_mechanical", "Reassembler la matrice mecanique (LHS)",
+             "Recalcule LHS a chaque pas pour mecaMAILx; l'assemblage initial LHS "
+             "et l'assemblage RHS a chaque pas sont automatiques."),
             ("advanced_assemble_thermal", "AssembleThermalLHS / RHS",
              "Appels explicites a chaque pas, uniquement si therMAILx est actif."),
             ("advanced_assemble_poro", "AssemblePoroLHS / RHS",
@@ -625,30 +626,15 @@ class ChipyRoutinesDialog(QDialog, BaseTab):
         vb = QVBoxLayout(w)
         vb.setSpacing(10)
 
-        # ── 1. Logs chipy ─────────────────────────────────────────────────────
-        grp_log = _section("Messages chipy  (logs)")
-        vb_log = QVBoxLayout()
-        self._cb_disable_log = _cb(
-            "Desactiver les messages chipy  (utilities_DisableLogMes)",
-            tip=(
-                "Appelle chipy.utilities_DisableLogMes() apres Initialize(). "
-                "Supprime tous les messages de progression dans la console. "
-                "Utile en production ou pour les calculs tres longs."
-            ),
-        )
-        vb_log.addWidget(self._cb_disable_log)
-        grp_log.setLayout(vb_log)
-        vb.addWidget(grp_log)
-
-        # ── 2. Visualisation ──────────────────────────────────────────────────
+        # ── Visualisation ────────────────────────────────────────────────────
         grp_vis = _section("Visualisation  (WriteDisplayFiles)")
         vb_vis = QVBoxLayout()
-        self._cb_vRBDY2    = _cb("RBDY2_WriteDisplayFiles  -- Corps rigides 2D",
+        self._cb_vRBDY2    = _cb("WriteDisplayFiles  -- Corps rigides 2D",
                                   checked=True)
-        self._cb_vRBDY3    = _cb("RBDY3_WriteDisplayFiles  -- Corps rigides 3D")
-        self._cb_vMeca     = _cb("mecaMAILx_WriteDisplayFiles  -- Deformables mecanique")
-        self._cb_vTher     = _cb("therMAILx_WriteDisplayFiles  -- Deformables thermique")
-        self._cb_vHydr     = _cb("poroMAILx_WriteDisplayFiles  -- Deformables hydraulique")
+        self._cb_vRBDY3    = _cb("WriteDisplayFiles  -- Corps rigides 3D")
+        self._cb_vMeca     = _cb("WriteDisplayFiles  -- Deformables mecanique")
+        self._cb_vTher     = _cb("WriteDisplayFiles  -- Deformables thermique")
+        self._cb_vHydr     = _cb("WriteDisplayFiles  -- Deformables hydraulique")
         self._cb_disp_loop = _cb(
             "Ecrire les fichiers display dans la boucle de calcul",
             checked=True,
@@ -1327,7 +1313,6 @@ class ChipyRoutinesDialog(QDialog, BaseTab):
 
         # Extraction — cases simples
         for attr, key in {
-            "_cb_disable_log":  "disable_log",
             "_cb_vRBDY2":       "visu_RBDY2",     "_cb_vRBDY3":    "visu_RBDY3",
             "_cb_vMeca":        "visu_mecaMAILx",   "_cb_vTher":     "visu_therMAILx",
             "_cb_vHydr":        "visu_poroMAILx",   "_cb_disp_loop": "display_in_loop",
@@ -2069,6 +2054,9 @@ class ChipyRoutinesDialog(QDialog, BaseTab):
         if has_def:
             self._cb_deformable.setChecked(True)
             self._on_phys_changed(self._combo_phys.currentIndex())
+        else:
+            self._cb_deformable.setChecked(False)
+            self._on_deformable_toggled(False)
 
         has_masonry = any(
             (av.wall_params or {}).get("masonry") is True
@@ -2209,7 +2197,6 @@ class ChipyRoutinesDialog(QDialog, BaseTab):
 
         # Extraction — cases simples
         for attr, key in {
-            "_cb_disable_log":  "disable_log",
             "_cb_vRBDY2":       "visu_RBDY2",     "_cb_vRBDY3":    "visu_RBDY3",
             "_cb_vMeca":        "visu_mecaMAILx",   "_cb_vTher":     "visu_therMAILx",
             "_cb_vHydr":        "visu_poroMAILx",   "_cb_disp_loop": "display_in_loop",

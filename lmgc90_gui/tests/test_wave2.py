@@ -51,6 +51,20 @@ def test_preferences_roundtrip(tmp_path: Path):
     assert loaded.chipy_params()["use_RBDY3"] is True
 
 
+def test_preferences_migrate_legacy_compute_flags():
+    prefs = Preferences.from_dict({
+        "deformable": True,
+        "disable_log": False,
+        "chipy_options": {"deformable": True, "disable_log": True},
+    })
+
+    assert prefs.chipy_params()["disable_log"] is True
+    assert "deformable" not in prefs.chipy_params()
+    assert "deformable" not in Preferences(
+        chipy_options={"deformable": True}
+    ).chipy_params()
+
+
 def test_contactors_default_to_select_prox_macro():
     prefs = Preferences(chipy_options={"use_SelectProx_macro": False})
 

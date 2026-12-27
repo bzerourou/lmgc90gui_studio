@@ -246,11 +246,13 @@ FALLBACK_MODEL_OPTIONS = {
         "capacity_storage": ("lump_", "coher"),
         "formulation": ("UpdtL", "TotaL"),
         "convection_type": ("supg_", "char_", "center"),
+        "external_model": ("no___",),
     },
     "POROx": {
         "kinematic": ("small", "large"),
         "mass_storage": ("lump_", "coher"),
         "capacity_storage": ("lump_", "coher"),
+        "external_model": ("no___",),
     },
     "MULTI": {
         "kinematic": ("small", "large"),

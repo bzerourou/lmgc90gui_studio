@@ -13,6 +13,31 @@ from lmgc90_core import CHIPY_DEFAULTS
 from .base_tab import BaseTab
 
 
+_DEFORMABLE_ROUTINE_KEYS = (
+    "deformable",
+    "use_mecaMAILx",
+    "use_therMAILx",
+    "use_poroMAILx",
+    "use_multiMAILx",
+)
+
+
+def _project_routine_keys() -> tuple[str, ...]:
+    from lmgc90_core.chipy_rules import DETECTORS_2D, DETECTORS_3D
+
+    return (
+        "use_RBDY2",
+        "use_RBDY3",
+        *_DEFORMABLE_ROUTINE_KEYS,
+        "use_DKMECAx",
+        "use_ALpMECAx",
+        "use_SPMECAx",
+        "use_PT2Dx",
+        "use_PT3Dx",
+        *(f"use_{name}" for name in (*DETECTORS_2D, *DETECTORS_3D)),
+    )
+
+
 def create_compute_tab(parent=None):
     from PyQt6.QtCore import Qt, pyqtSlot
     from PyQt6.QtWidgets import (
@@ -100,12 +125,9 @@ def create_compute_tab(parent=None):
             ))
             self.disable_log_check = QCheckBox("Disable chipy log messages")
             self.disable_log_check.setChecked(bool(CHIPY_DEFAULTS["disable_log"]))
-            self.deformable_check = QCheckBox("ReadDatbox(deformable=True)")
-            self.deformable_check.setChecked(bool(CHIPY_DEFAULTS["deformable"]))
             iof.addRow("Frequency WriteOut", self.freq_write_input)
             iof.addRow("Frequency Display", self.freq_display_input)
             iof.addRow(self.disable_log_check)
-            iof.addRow(self.deformable_check)
             layout.addWidget(io_g)
 
             # ── Chipy routines (legacy dialog) ─────────────────────────
@@ -198,15 +220,26 @@ def create_compute_tab(parent=None):
                 f"Types: {type_s or '—'}<br>"
                 f"Deformable detected: {'yes' if has_mesh else 'no'}"
             )
-            if has_mesh:
-                self.deformable_check.setChecked(True)
             # work dir from prefs
             if self.controller.prefs.work_directory and not self.work_edit.text().strip():
                 self.work_edit.setText(self.controller.prefs.work_directory)
 
         def bind_controller(self, controller) -> None:
             super().bind_controller(controller)
+            controller.project_loaded.connect(self._on_project_loaded)
             self._load_from_prefs()
+            self._sync_deformable_options()
+            self._refresh_model_summary()
+
+        def _sync_deformable_options(self) -> None:
+            if self.controller is None:
+                return
+            for key in _project_routine_keys():
+                self._chipy_params.pop(key, None)
+            self._update_chipy_summary()
+
+        def _on_project_loaded(self) -> None:
+            self._sync_deformable_options()
             self._refresh_model_summary()
 
         # ------------------------------------------------------------------ params I/O
@@ -238,7 +271,6 @@ def create_compute_tab(parent=None):
                     self.freq_display_input.text(), defaults["freq_display"], "freq_display"
                 ),
                 "disable_log": self.disable_log_check.isChecked(),
-                "deformable": self.deformable_check.isChecked(),
                 "dimension": dim,
             }
             # overlay full chipy routines dialog params
@@ -267,7 +299,6 @@ def create_compute_tab(parent=None):
                     self.freq_display_input.text(), defaults["freq_display"], "freq_display"
                 ),
                 "disable_log": self.disable_log_check.isChecked(),
-                "deformable": self.deformable_check.isChecked() or bool((self._chipy_params or {}).get("deformable")),
                 "dimension": dim,
             })
             return base
@@ -302,8 +333,6 @@ def create_compute_tab(parent=None):
                     self.solver_combo.setCurrentIndex(i)
             if "disable_log" in d:
                 self.disable_log_check.setChecked(bool(d["disable_log"]))
-            if "deformable" in d:
-                self.deformable_check.setChecked(bool(d["deformable"]))
 
         def _load_from_prefs(self) -> None:
             if self.controller is None:
@@ -337,18 +366,14 @@ def create_compute_tab(parent=None):
             pr.solver_type = p["solver_type"]
             if hasattr(pr, "norm"):
                 pr.norm = p["norm"]
-            if hasattr(pr, "deformable"):
-                pr.deformable = p["deformable"]
-            if hasattr(pr, "disable_log"):
-                pr.disable_log = p["disable_log"]
             _compute_keys = {
                 "dt", "nb_steps", "theta", "tol", "relax", "norm",
                 "gs_it1", "gs_it2", "solver_type", "freq_write",
-                "freq_display", "disable_log", "deformable", "dimension",
+                "freq_display", "dimension",
             }
             pr.chipy_options = {
                 key: value for key, value in p.items()
-                if key not in _compute_keys
+                if key not in _compute_keys and key != "deformable"
             }
             pr.work_directory = self.work_edit.text().strip()
             try:
@@ -420,8 +445,11 @@ def create_compute_tab(parent=None):
             except Exception as exc:
                 self.controller.journal.exception("compute prepare", exc)
                 self.status_lbl.setText("Failed to prepare.")
+                message = f"Preparation failed:\n{exc}"
+                self.log_view.append(f"ERROR: {message}")
+                self.controller.journal.error(message)
                 if not silent:
-                    QMessageBox.critical(self, "Prepare", str(exc))
+                    QMessageBox.critical(self, "Prepare", message)
                 return False
 
         def _run(self) -> None:
@@ -541,6 +569,8 @@ def create_compute_tab(parent=None):
             current_params = dict(self._chipy_params or {})
             if self.controller is not None:
                 current_params.update(self.controller.prefs.chipy_params())
+                for key in _project_routine_keys():
+                    current_params.pop(key, None)
             dlg = ChipyRoutinesDialog(
                 current_params=current_params,
                 controller=self.controller,
@@ -549,11 +579,15 @@ def create_compute_tab(parent=None):
             if dlg.exec():
                 self._chipy_params = dlg.get_params()
                 if self.controller is not None:
-                    self.controller.prefs.chipy_options = dict(self._chipy_params)
+                    self.controller.prefs.chipy_options = {
+                        **{
+                            key: value
+                            for key, value in self._chipy_params.items()
+                            if key != "deformable"
+                        },
+                        "disable_log": self.disable_log_check.isChecked(),
+                    }
                 self._update_chipy_summary()
-                # sync deformable checkbox
-                if self._chipy_params.get("deformable"):
-                    self.deformable_check.setChecked(True)
 
         def _update_chipy_summary(self) -> None:
             p = self._chipy_params or {}

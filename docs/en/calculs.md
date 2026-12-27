@@ -44,8 +44,8 @@ The `norm` and `solver_type` strings are passed **padded with spaces** (5 and 30
 |---|---|---|---|
 | **WriteOut frequency** | `freq_write` | `50` | write results every N steps (`chipy.WriteOut(freq)`) |
 | **Display frequency** | `freq_display` | `50` | visualisation files every N steps (`WriteDisplayFiles(freq)`) |
-| **Disable chipy log messages** | `disable_log` | checked | `chipy.utilities_DisableLogMes()` after initialisation |
-| **ReadDatbox(deformable=True)** | `deformable` | depends on project | read deformable bodies |
+| **Disable chipy log messages** | `disable_log` | checked | single control in the Compute tab; calls `chipy.utilities_DisableLogMes()` after initialisation |
+| **Deformable input** | — | inferred from project | `ReadDatbox(deformable=True)` is enabled for projects with a mesh/MAILx routines; it is not a global preference |
 
 Directories produced by a run (created by `chipy.checkDirectories()`): `OUTBOX/`, `DISPLAY/`, `POSTPRO/`. Open visualisation files in ParaView; the application does not provide a results browser.
 
@@ -55,7 +55,7 @@ Directories produced by a run (created by `chipy.checkDirectories()`): `OUTBOX/`
 
 | Button | Action |
 |---|---|---|
-| **Load preferences** | reloads into the form the saved values (dt, nb_steps, theta, tol, relax, gs_it1/2, norm, solver, frequencies, deformable, log) and the working directory |
+| **Load preferences** | reloads the saved values (dt, nb_steps, theta, tol, relax, gs_it1/2, norm, solver, frequencies, log) and the working directory |
 | **Save → preferences** | writes these values and the directory to `~/.LMGC90_GUI Studio/preferences.json` |
 | **Prepare DATBOX / scripts** | writes `pre.py`, `command.py` and (if possible) `DATBOX/` |
 | **Run computation (F5)** | executes `command.py` |
@@ -76,7 +76,7 @@ Directories produced by a run (created by `chipy.checkDirectories()`): `OUTBOX/`
 1. Parameters are read (message *“Invalid parameters: …”* on input error) and **saved to preferences**.
 2. The directory is created if needed.
 3. `pre.py` is written (always possible).
-4. `command.py` is written with **all** parameters: form **and** chipy settings.
+4. `command.py` is written with the form parameters and active chipy settings. Without manual overrides, body and contact routines are inferred from the current project; the Chipy dialog is optional for customisation.
 5. If the preference *DATBOX live if pylmgc90 available* is on (default) **and** pylmgc90 is importable in the application: materialise then write `DATBOX/`.
 6. A message lists the files written.
 
@@ -89,15 +89,15 @@ python pre.py        # writes DATBOX/ (pre.py ends with pre.writeDatbox)
 
 #### Run (▶ / F5)
 
-1. If `command.py` does not exist: offer to **prepare now**.
-2. If the preference *Confirm before Run computation* is on (default): confirmation showing the directory and the command `python command.py`.
-3. The tab log fills line by line (stdout + stderr merged); status becomes **Running…**, then **Finished (rc=…)** or **Failed**.
-4. **Stop** sends a termination request.
+1. Silent preparation: `pre.py` and `command.py` are rewritten using the current project and parameters. DATBOX is also rewritten if *DATBOX live if pylmgc90 available* is enabled and pylmgc90 is importable in the application.
+2. The run checks that the freshly prepared `command.py` and `DATBOX/` directory exist; otherwise, it stops with a warning.
+3. If *Confirm before Run computation* is on (default), a confirmation shows the directory and the command `python command.py`.
+4. The tab log fills line by line (stdout + stderr merged); status becomes **Running…**, then **Finished (rc=…)** or **Failed**.
+5. **Stop** sends a termination request.
 
 Important points:
 
-- **Running does not rewrite `command.py` if it already exists.** If you change a parameter, click **Prepare DATBOX/scripts** again before **Run computation**.
-- Running **does not check** that `DATBOX/` is present.
+- If automatic DATBOX writing is disabled or pylmgc90 is unavailable in the application, the run does not regenerate DATBOX; it uses the existing `DATBOX/` directory.
 - The interpreter is the one from the **Python interpreter** preference (default `python`, i.e. the one on `PATH`, not necessarily the one that runs `lmgc90-gui`). It must be able to `import pylmgc90`. Set it under **Tools → Preferences… → Paths** (for example the `python` of the pylmgc90 conda environment).
 - Return code `rc ≠ 0` means an error: read the end of the log (and `F7`).
 
@@ -162,6 +162,7 @@ Points to note:
 
 * 3D corresponds to `mhyp` = 0 in the dialog. The generator also forces `mhyp` = 0 when the project is 3D.
 * In 3D, the 2D radio buttons (plane stress/strain) are disabled.
+* When a project is loaded, the **deformable** option follows whether it contains `mesh` avatars; it is disabled for projects without deformable avatars so an old setting is not reused.
 * Checking **deformable** triggers `_on_phys_changed`:
     * `MECAx` checks `mecaMAILx` and `mecaMAILx_WriteDisplayFiles`;
     * `THERx` checks `therMAILx`;
@@ -286,10 +287,12 @@ It groups **optional** calls, added to the script only if checked. Essential ste
 
 | Option | Generated calls (in the loop) | Available if |
 |---|---|---|
-| `advanced_assemble_mechanical` | `AssembleMechanicalLHS()` / `RHS()` | deformable + `mecaMAILx` |
+| `advanced_assemble_mechanical` | Reassembles `AssembleMechanicalLHS()` each step | deformable + `mecaMAILx` |
 | `advanced_assemble_thermal` | `AssembleThermalLHS()` / `RHS()` | deformable + `therMAILx` |
 | `advanced_assemble_poro` | `AssemblePoroLHS()` / `RHS()` | deformable + `poroMAILx`, physics ≠ THM |
 | `advanced_assemble_multi` | `AssembleMultiLHS()` / `RHS()` | deformable + physics **THMx** |
+
+For `mecaMAILx`, the script always assembles the initial mechanical matrix (`ComputeBulk()`, then `AssembleMechanicalLHS()`) and the mechanical right-hand side at every step (`AssembleMechanicalRHS()`). The `advanced_assemble_mechanical` checkbox only requests LHS reassembly each step, useful when stiffness evolves.
 
 Irrelevant checkboxes are greyed out.
 
@@ -392,7 +395,7 @@ Opens a multi-select list of project avatars (Ctrl/Shift+click). It inserts **1-
 
 #### 8.4.4 Messages and visualisation
 
-- `disable_log`: `utilities_DisableLogMes()` (the **Compute** tab checkbox overrides this one).
+- `disable_log`: controlled only by the **Compute** tab checkbox (`utilities_DisableLogMes()`).
 - Visualisation: `visu_RBDY2` (✅), `visu_RBDY3`, `visu_mecaMAILx`, `visu_therMAILx`, `visu_poroMAILx`, `display_in_loop` (✅).
 - If `display_in_loop` is unchecked: a single final `…_WriteDisplayFiles(1)` outside the loop.
 

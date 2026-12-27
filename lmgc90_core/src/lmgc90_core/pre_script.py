@@ -4,6 +4,8 @@ from __future__ import annotations
 import hashlib
 import keyword
 import math
+import numbers
+import ast
 from dataclasses import dataclass
 from typing import Any
 
@@ -17,6 +19,40 @@ from .types import (
 import re
 
 _IDENT_RE = re.compile(r"[^0-9A-Za-z_]")
+
+
+def project_gravity(project: Project) -> list[float] | None:
+    """Return a validated gravity vector from project dynamic variables."""
+    gravity = project.dynamic_vars.get("gravity")
+    if gravity is None:
+        return None
+    if isinstance(gravity, str):
+        try:
+            gravity = ast.literal_eval(gravity)
+        except (SyntaxError, ValueError) as exc:
+            raise ValueError("project gravity must be a numeric vector") from exc
+    valid_lengths = {3}
+    if project.dimension == 2:
+        valid_lengths.add(2)
+    if (
+        not isinstance(gravity, (list, tuple))
+        or len(gravity) not in valid_lengths
+        or any(
+            isinstance(value, bool)
+            or not isinstance(value, numbers.Real)
+            or not math.isfinite(float(value))
+            for value in gravity
+        )
+    ):
+        expected = "2 or 3" if project.dimension == 2 else "3"
+        raise ValueError(
+            f"project gravity must contain {expected} finite numbers"
+        )
+    normalized = [float(value) for value in gravity]
+    if len(normalized) == 2:
+        normalized.append(0.0)
+    return normalized
+
 
 def emit_pre(project: Project, *, use_loop: bool = False) -> str:
     w: list[str] = []
@@ -224,9 +260,12 @@ def emit_pre(project: Project, *, use_loop: bool = False) -> str:
             L(_emit_postpro(project, cmd, avatar_refs))
         L()
 
+    gravity = project_gravity(project)
     L("pre.writeDatbox(")
     L(f"    dim={project.dimension}, mats=mats, mods=mods, tacts=tacts,")
     L("    sees=sees, bodies=bodies, post=posts,")
+    if gravity is not None:
+        L(f"    gravy={gravity!r},")
     L(")")
     return "\n".join(w) + "\n"
 

@@ -51,11 +51,46 @@ class DisplaySeries:
             j = int(np.argmin(np.abs(self.times[name] - t)))
             r.set_active_time_point(j)
             ds = r.read()
-            if isinstance(ds, pv.MultiBlock):
-                ds = ds.combine() if ds.n_blocks else None
+            if ds is not None:
+                ds = ds.copy(deep=True)
+                self._apply_deformable_displacements(ds)
+                if isinstance(ds, pv.MultiBlock):
+                    ds = ds.combine() if ds.n_blocks else None
             if ds is not None and ds.n_points:
                 out[name] = ds
         return out
+
+    @classmethod
+    def _apply_deformable_displacements(cls, dataset) -> None:
+        if isinstance(dataset, pv.MultiBlock):
+            for i in range(dataset.n_blocks):
+                block = dataset[i]
+                if block is not None:
+                    cls._apply_deformable_displacements(block)
+            return
+
+        point_data = dataset.point_data
+        if "Disp" not in point_data or not any(
+            field in point_data for field in ("E", "S")
+        ):
+            return
+
+        displacement = np.asarray(point_data["Disp"], dtype=float)
+        points = np.asarray(dataset.points)
+        if (
+            displacement.ndim != 2
+            or displacement.shape[0] != points.shape[0]
+            or displacement.shape[1] not in (2, 3)
+        ):
+            raise ValueError(
+                "MAILx displacement field must have 2 or 3 values per point"
+            )
+        if not np.isfinite(displacement).all():
+            raise ValueError("MAILx displacement field contains non-finite values")
+
+        warped_points = points.copy()
+        warped_points[:, :displacement.shape[1]] += displacement
+        dataset.points = warped_points
 
     def reload(self) -> int:
         """Relit les .pvd (calcul en cours). Renvoie le nouveau nombre de pas."""

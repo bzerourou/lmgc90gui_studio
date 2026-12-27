@@ -44,8 +44,8 @@ Les chaînes `norm` et `solver_type` sont transmises **complétées par des espa
 |---|---|---|---|
 | **Fréquence WriteOut** | `freq_write` | `50` | écriture des résultats tous les N pas (`chipy.WriteOut(freq)`) |
 | **Fréquence Display** | `freq_display` | `50` | fichiers de visualisation tous les N pas (`WriteDisplayFiles(freq)`) |
-| **Disable chipy log messages** | `disable_log` | coché | `chipy.utilities_DisableLogMes()` après l'initialisation |
-| **ReadDatbox(deformable=True)** | `deformable` | selon projet | lecture des corps déformables |
+| **Disable chipy log messages** | `disable_log` | coché | réglage unique de l'onglet Compute ; appelle `chipy.utilities_DisableLogMes()` après l'initialisation |
+| **Lecture déformable** | — | déduite du projet | `ReadDatbox(deformable=True)` est activé pour un projet avec maillage/routines MAILx ; ce n'est pas une préférence globale |
  
 Dossiers produits par un calcul (créés par `chipy.checkDirectories()`) : `OUTBOX/`, `DISPLAY/`, `POSTPRO/`. Ouvrez les fichiers de visualisation dans ParaView ; l'application ne propose pas d'explorateur de résultats.
 
@@ -55,7 +55,7 @@ Dossiers produits par un calcul (créés par `chipy.checkDirectories()`) : `OUTB
  
 | Bouton | Action |
 |---|---|
-| **📥 Charger préférences** | recharge dans le formulaire les valeurs enregistrées (dt, nb_steps, theta, tol, relax, gs_it1/2, norme, solveur, fréquences, déformable, log) et le répertoire de travail |
+| **📥 Charger préférences** | recharge les valeurs enregistrées (dt, nb_steps, theta, tol, relax, gs_it1/2, norme, solveur, fréquences, log) et le répertoire de travail |
 | **💾 Sauver → préférences** | enregistre ces valeurs et le répertoire dans `~/.LMGC90_GUI Studio/preferences.json` |
 | **📦 Préparer DATBOX / scripts** | écrit `pre.py`, `command.py` et (si possible) `DATBOX/` |
 | **▶ Lancer le calcul (F5)** | exécute `command.py` |
@@ -76,7 +76,7 @@ Champ **Répertoire de calcul** + **Parcourir…**. Si le champ est vide au mome
 1. Les paramètres sont lus (message *« Paramètres invalides : … »* en cas d'erreur de saisie) et **enregistrés dans les préférences**.
 2. Le répertoire est créé si besoin.
 3. `pre.py` est écrit (toujours possible).
-4. `command.py` est écrit avec **tous** les paramètres : formulaire **et** réglages chipy.
+4. `command.py` est écrit avec les paramètres du formulaire et les réglages chipy actifs. Sans réglage manuel, les routines de corps et de contact sont déduites du projet courant ; le dialogue Chipy est facultatif pour les personnaliser.
 5. Si la préférence *DATBOX live si pylmgc90 disponible* est active (défaut) **et** que pylmgc90 est importable dans l'application : matérialisation puis écriture de `DATBOX/`.
 6. Un message liste les fichiers écrits.
 **Sans pylmgc90 dans l'application** : pas de DATBOX. Générez-la ensuite avec l'environnement qui possède pylmgc90 :
@@ -88,14 +88,14 @@ python pre.py        # écrit DATBOX/ (pre.py se termine par pre.writeDatbox)
  
 #### Lancer (▶ / F5)
  
-1. Si `command.py` n'existe pas : proposition de **préparer maintenant**.
-2. Si la préférence *Confirmer avant Run computation* est active (défaut) : confirmation affichant le répertoire et la commande `python command.py`.
-3. Le journal de l'onglet se remplit ligne à ligne (sortie standard + erreurs fusionnées) ; le statut devient **Calcul en cours…**, puis **Terminé (rc=…)** ou **Échec**.
-4. **⏹ Stop** envoie une demande d'arrêt (terminaison du processus).
+1. Préparation silencieuse : `pre.py` et `command.py` sont réécrits avec le projet et les paramètres courants. La DATBOX est aussi réécrite si *DATBOX live si pylmgc90 disponible* est activé et que pylmgc90 est importable dans l'application.
+2. Le lancement vérifie que `command.py` fraîchement préparé et le dossier `DATBOX/` existent ; sinon, il s'arrête avec un avertissement.
+3. Si *Confirmer avant Run computation* est activé (défaut), confirmation du répertoire et de la commande `python command.py`.
+4. Le journal de l'onglet se remplit ligne à ligne (sortie standard + erreurs fusionnées) ; le statut devient **Calcul en cours…**, puis **Terminé (rc=…)** ou **Échec**.
+5. **⏹ Stop** envoie une demande d'arrêt (terminaison du processus).
 Points importants :
  
-- **Le lancement n'écrit pas `command.py` s'il existe déjà.** Si vous changez un paramètre, cliquez de nouveau sur **📦 Préparer DATBOX/scripts** avant **▶ Lancer le calcul**.
-- Le lancement **ne vérifie pas** la présence de `DATBOX/`.
+- Si la DATBOX automatique est désactivée ou pylmgc90 indisponible dans l'application, le lancement ne la régénère pas ; il utilise le dossier `DATBOX/` déjà présent.
 - L'interpréteur est celui de la préférence **Interpréteur Python** (défaut `python`, c'est-à-dire celui du `PATH`, pas forcément celui qui exécute `lmgc90-gui`). Il doit pouvoir `import pylmgc90`. Réglez-le dans **Tools → Preferences… → Chemins** (par exemple le `python` de l'environnement conda de pylmgc90).
 - Le code retour `rc ≠ 0` indique une erreur : lisez la fin du journal (et `F7`).
 ### 7. Autres chemins de génération (attention aux différences)
@@ -156,6 +156,7 @@ Points à noter :
 
 * Le 3D correspond à `mhyp` = 0 dans le dialogue. Le générateur force aussi `mhyp` = 0 quand le projet est 3D.
 * En 3D, les boutons radio 2D (contraintes/déformations planes) sont désactivés.
+* Au chargement d'un projet, l'option **déformables** suit la présence d'avatars `mesh` ; elle est désactivée pour un projet sans avatar déformable, afin de ne pas réutiliser un ancien réglage.
 * Cocher **déformables** déclenche `_on_phys_changed` :
     * `MECAx` coche `mecaMAILx` et `mecaMAILx_WriteDisplayFiles` ;
     * `THERx` coche `therMAILx` ;
@@ -281,11 +282,13 @@ Il regroupe des appels **facultatifs**, ajoutés au script uniquement s'ils sont
  
 | Option | Appels générés (dans la boucle) | Disponible si |
 |---|---|---|
-| `advanced_assemble_mechanical` | `AssembleMechanicalLHS()` / `RHS()` | déformables + `mecaMAILx` |
+| `advanced_assemble_mechanical` | Réassemble `AssembleMechanicalLHS()` à chaque pas | déformables + `mecaMAILx` |
 | `advanced_assemble_thermal` | `AssembleThermalLHS()` / `RHS()` | déformables + `therMAILx` |
 | `advanced_assemble_poro` | `AssemblePoroLHS()` / `RHS()` | déformables + `poroMAILx`, physique ≠ THM |
 | `advanced_assemble_multi` | `AssembleMultiLHS()` / `RHS()` | déformables + physique **THMx** |
  
+Pour `mecaMAILx`, le script assemble toujours la matrice initiale (`ComputeBulk()`, puis `AssembleMechanicalLHS()`) et le second membre mécanique à chaque pas (`AssembleMechanicalRHS()`). La case `advanced_assemble_mechanical` demande uniquement de réassembler LHS à chaque pas, utile si la rigidité évolue.
+
 Les cases non pertinentes sont grisées.
  
 #### 8.3.2 Contacts, forces et diagnostic
@@ -385,7 +388,7 @@ Ouvre une liste d'avatars du projet à sélection multiple (Ctrl/Maj+clic). Il i
 - Si un `avatar_id` du groupe est introuvable, un **avertissement** est journalisé (`F7`) et un **bandeau d'alerte** est ajouté avant `CloseDisplayFiles` dans `command.py`.
 #### 8.4.4 Messages et visualisation
  
-- `disable_log` : `utilities_DisableLogMes()` (la case de l'onglet **Compute** prime sur celle-ci).
+- `disable_log` : contrôlé uniquement par la case de l'onglet **Compute** (`utilities_DisableLogMes()`).
 - Visualisation : `visu_RBDY2` (✅), `visu_RBDY3`, `visu_mecaMAILx`, `visu_therMAILx`, `visu_poroMAILx`, `display_in_loop` (✅).
 - Si `display_in_loop` est décoché : un seul `…_WriteDisplayFiles(1)` final, hors boucle.
 #### 8.4.5 Visibilité des avatars (`SetVisible` / `SetInvisible`)

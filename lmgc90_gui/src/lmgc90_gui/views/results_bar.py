@@ -115,7 +115,11 @@ class ResultsBar(QWidget):
         if self.series is None or not (0 <= i < len(self.series)):
             return
         pl = self.viewer.plotter
-        frame = self.series.frame(i)
+        try:
+            frame = self.series.frame(i)
+        except ValueError as exc:
+            self.viewer._status(f"Résultats invalides : {exc}")
+            return
         seen = set()
         for pvd, ds in frame.items():
             actor_name = f"res:{pvd}"

@@ -70,6 +70,175 @@ def _install_prepare_stub(tab, work, calls):
     tab._prepare = prepare
 
 
+def test_loading_rigid_project_clears_stale_deformable_compute_options():
+    app = QApplication.instance() or QApplication([])
+    controller = ProjectController()
+    tab = create_compute_tab()
+    tab.bind_controller(controller)
+
+    tab._chipy_params.update({
+        "deformable": True,
+        "use_mecaMAILx": True,
+        "use_therMAILx": True,
+        "use_RBDY2": True,
+        "use_RBDY3": False,
+        "use_DKDKx": True,
+        "use_SPSPx": False,
+    })
+
+    controller.new_project("sphere_stack", dimension=3)
+
+    assert not any(
+        key in tab._chipy_params
+        for key in (
+            "deformable", "use_mecaMAILx", "use_therMAILx",
+            "use_RBDY2", "use_RBDY3", "use_DKDKx", "use_SPSPx",
+        )
+    )
+
+    from lmgc90_core.compute_script import generate_command_script
+
+    script = generate_command_script(controller.project, tab.get_parameters())
+    assert "chipy.ReadDatbox(deformable=False)" in script
+    assert "chipy.mecaMAILx_ComputeFext()" not in script
+
+    tab.deleteLater()
+    app.processEvents()
+
+
+def test_compute_tab_infers_deformable_read_mode_from_project_mesh():
+    app = QApplication.instance() or QApplication([])
+    controller = ProjectController()
+    controller.new_project("deformable-2d", dimension=2)
+    controller.add(pre.material(
+        name="ELAS1", materialType="ELAS", density=1000,
+        young=1e6, nu=0.25,
+    ))
+    controller.add(pre.model(
+        name="mesh", physics="MECAx", element="T3xxx", dimension=2,
+    ))
+    controller.add(pre.meshed_rectangle(
+        lx=1.0, ly=1.0, nx=2, ny=2, center=[0.0, 0.0],
+        model="mesh", material="ELAS1",
+    ))
+
+    tab = create_compute_tab()
+    tab.bind_controller(controller)
+
+    from lmgc90_core.compute_script import generate_command_script
+
+    script = generate_command_script(controller.project, tab.get_parameters())
+    assert "chipy.ReadDatbox(deformable=True)" in script
+    assert "deformable" not in tab.get_parameters()
+    assert not hasattr(tab, "deformable_check")
+
+    tab.deleteLater()
+    app.processEvents()
+
+
+def test_sphere_stack_infers_3d_routines_without_opening_chipy_dialog():
+    app = QApplication.instance() or QApplication([])
+    controller = ProjectController()
+    tab = create_compute_tab()
+    tab.bind_controller(controller)
+    tab._chipy_params.update({
+        "use_RBDY2": True,
+        "use_RBDY3": False,
+        "use_DKDKx": True,
+        "use_SPSPx": False,
+    })
+
+    from lmgc90_core.scenes.demos import sphere_stack
+    controller.new_project("sphere_stack", dimension=3)
+    controller.apply_scene(sphere_stack)
+
+    from lmgc90_core.compute_script import generate_command_script
+
+    script = generate_command_script(controller.project, tab.get_parameters())
+    assert "COMPUTE Fext/Fint - RBDY3" in script
+    assert "COMPUTE Fext/Fint - RBDY2" not in script
+    assert "chipy.DKDKx_SelectProxTactors()" not in script
+
+    tab.deleteLater()
+    app.processEvents()
+
+
+def test_chipy_auto_detection_unchecks_mailx_for_rigid_project():
+    app = QApplication.instance() or QApplication([])
+    controller = ProjectController()
+    controller.new_project("rigid-2d", dimension=2)
+    controller.add(pre.material(name="STEEL", materialType="RIGID", density=7800))
+    controller.add(pre.model(
+        name="rigid", physics="MECAx", element="Rxx2D", dimension=2,
+    ))
+    controller.add(pre.rigidDisk(
+        r=0.1, center=[0.0, 0.0], model="rigid", material="STEEL",
+    ))
+
+    from lmgc90_gui.dialogs.chipy_routines_dialog import ChipyRoutinesDialog
+
+    dialog = ChipyRoutinesDialog(
+        current_params={"deformable": True, "use_mecaMAILx": True},
+        controller=controller,
+    )
+
+    assert not dialog._cb_deformable.isChecked()
+    assert not dialog._cb_mecaMAILx.isChecked()
+    assert not dialog.get_params()["use_mecaMAILx"]
+    assert "disable_log" not in dialog.get_params()
+
+    dialog.deleteLater()
+    app.processEvents()
+
+
+def test_chipy_dialog_updates_routines_without_compute_deformable_checkbox(monkeypatch):
+    app = QApplication.instance() or QApplication([])
+    controller = ProjectController()
+    tab = create_compute_tab()
+    tab.bind_controller(controller)
+    tab.disable_log_check.setChecked(False)
+
+    class Dialog:
+        def __init__(self, **_kwargs):
+            pass
+
+        def exec(self):
+            return 1
+
+        def get_params(self):
+            return {"deformable": False}
+
+    monkeypatch.setattr(
+        "lmgc90_gui.dialogs.chipy_routines_dialog.ChipyRoutinesDialog",
+        Dialog,
+    )
+    tab._open_chipy_dialog()
+
+    assert tab._chipy_params["deformable"] is False
+    assert not hasattr(tab, "deformable_check")
+    assert controller.prefs.chipy_options["disable_log"] is False
+
+    tab.deleteLater()
+    app.processEvents()
+
+
+def test_disable_log_is_saved_from_compute_tab_only(monkeypatch):
+    app = QApplication.instance() or QApplication([])
+    controller = ProjectController()
+    tab = create_compute_tab()
+    tab.bind_controller(controller)
+    tab.disable_log_check.setChecked(False)
+    monkeypatch.setattr(controller, "save_preferences", lambda: None)
+
+    tab._save_to_prefs()
+
+    assert controller.prefs.chipy_options["disable_log"] is False
+    assert not hasattr(tab, "deformable_check")
+
+    tab.deleteLater()
+    app.processEvents()
+
+
 def test_run_refuses_to_start_without_datbox(tmp_path, monkeypatch):
     app = QApplication.instance() or QApplication([])
     controller = ProjectController()
