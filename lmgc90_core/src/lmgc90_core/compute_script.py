@@ -193,6 +193,63 @@ def project_rigid_body_index_ranges(
     return body_ranges, non_rigid_members, mesh_count_errors
 
 
+def _factory_body_schedule(project: Project) -> dict[int, list[int]]:
+    config = (project.dynamic_vars or {}).get("factory_injection")
+    if isinstance(config, str):
+        try:
+            config = ast.literal_eval(config)
+        except (SyntaxError, ValueError) as exc:
+            raise ValueError("factory_injection metadata must be a mapping") from exc
+    if config is None:
+        return {}
+    if not isinstance(config, dict):
+        raise ValueError("factory_injection metadata must be a mapping")
+
+    waves = config.get("waves", [])
+    if not isinstance(waves, (list, tuple)):
+        raise ValueError("factory_injection waves must be a list")
+    if not waves:
+        return {}
+
+    body_ranges, _, _ = project_rigid_body_index_ranges(project)
+    population_groups = project.population_groups or {}
+    schedule: dict[int, list[int]] = {}
+    for wave in waves:
+        if not isinstance(wave, dict):
+            raise ValueError("each factory wave must be a mapping")
+        group_name = str(wave.get("group_name") or "").strip()
+        if not group_name:
+            raise ValueError("each factory wave requires a group_name")
+        raw_step = wave.get("start_step")
+        if isinstance(raw_step, bool):
+            raise ValueError("factory wave start_step must be a positive integer")
+        try:
+            step = int(raw_step)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(
+                "factory wave start_step must be a positive integer"
+            ) from exc
+        if step < 1 or step != raw_step:
+            raise ValueError("factory wave start_step must be a positive integer")
+
+        population_ids = population_groups.get(group_name, [])
+        if not population_ids:
+            raise ValueError(
+                f"factory wave group {group_name!r} has no particle populations"
+            )
+        body_numbers = schedule.setdefault(step, [])
+        for population_id in population_ids:
+            body_range = body_ranges.get(population_id)
+            if body_range is None:
+                raise ValueError(
+                    f"factory wave population {population_id!r} has no rigid-body range"
+                )
+            first, count = body_range
+            body_numbers.extend(range(first, first + count))
+
+    return schedule
+
+
 class _JournalLike(Protocol):
     def warning(self, msg: str) -> None: ...
 
@@ -353,11 +410,14 @@ class ComputeScriptGenerator:
 
         self._unresolved_group_refs = {}
 
-        # ── Factories ─────────────────────────────────────────────────────────
-        # Les indices corps sont lus depuis body_collection.pkl (genere par
-        # le script pre.py au moment de bodies.addAvatar), sur le modele
-        # exemples/box_generation.py / box_simulation.py.
-        _factory_active = []  # ParticleFactory optional — skipped in studio
+        # ── Particle factory waves ────────────────────────────────────────────
+        _factory_schedule_data = _factory_body_schedule(self.project)
+        _factory_active = bool(_factory_schedule_data)
+        _factory_body_numbers = sorted({
+            body_number
+            for body_numbers in _factory_schedule_data.values()
+            for body_number in body_numbers
+        })
 
 
         dim        = int(getattr(self.project, "dimension", 2) or 2)
@@ -419,8 +479,7 @@ class ComputeScriptGenerator:
         w(f'# Dimension : {dim}D\n')
         if _factory_active:
             w('#\n')
-            w('# Particle Factories : indices corps via body_collection.pkl\n')
-            w('# (genere par le script pre.py — cf. exemples/box_simulation.py)\n')
+            w('# Particle factory waves : bodies activated at scheduled steps\n')
         w('\n')
         w('from pylmgc90 import chipy\n')
         if use_stop:
@@ -867,53 +926,14 @@ class ComputeScriptGenerator:
         if _vis_before:
             w('\n')
 
-        # ── 6c. Particle Factories : pickle + invisibilite + planning ───────────
-        #
-        # Pattern box_simulation.py :
-        #   1. Charger body_collection.pkl (ecrit par pre.py apres addAvatar)
-        #   2. SetInvisible sur tous les corps factory
-        #   3. Construire _factory_schedule = {k: [ids]} depuis les vagues
-        #   4. Dans la boucle : SetVisible aux pas planifies
-        #
+        # ── 6c. Particle factory waves ────────────────────────────────────────
         if _factory_active:
-            w('# ============================================================\n')
-            w('# Particle Factories — body_collection.pkl\n')
-            w('# ============================================================\n')
-            w('import pickle\n')
-            w('import os\n')
-            w(f"_pkl_path = '{BODY_COLLECTION_PICKLE}'\n")
-            w("if not os.path.isfile(_pkl_path):\n")
-            w("    raise FileNotFoundError(\n")
-            w(f"        f\"Fichier '{{_pkl_path}}' introuvable. \"\n")
-            w("        \"Executez d'abord le script pre.py (generation DATBOX) \"\n")
-            w("        \"pour creer body_collection.pkl.\")\n")
-            w("with open(_pkl_path, 'rb') as _pkl_f:\n")
-            w("    body_collection = pickle.load(_pkl_f)\n")
-            w("print('Charge', _pkl_path, '—', body_collection.get('total_nb_bodies', '?'), 'corps')\n")
-            w('\n')
-
-            w('# Masquer toutes les particules de factory au depart\n')
-            w("for _fcfg in body_collection.get('factories', {}).values():\n")
-            w("    if not _fcfg.get('enabled', True):\n")
-            w("        continue\n")
-            w(f"    for _bnum in _fcfg['body_numbers']:\n")
-            w(f"        chipy.{_rbdy_prefix}_SetInvisible(_bnum)\n")
-            w('\n')
-
-            w("# Planning d'activation : {k: [ids_corps_a_rendre_visibles]}\n")
-            w('_factory_schedule: dict = {}\n')
-            w("for _fname, _fcfg in body_collection.get('factories', {}).items():\n")
-            w("    if not _fcfg.get('enabled', True):\n")
-            w("        continue\n")
-            w("    _nums = _fcfg['body_numbers']\n")
-            w("    _bs   = _fcfg['batch_size']\n")
-            w("    _ss   = _fcfg['start_step']\n")
-            w("    _iv   = _fcfg['interval_steps']\n")
-            w("    _nb   = (len(_nums) + _bs - 1) // _bs\n")
-            w("    for _bi in range(_nb):\n")
-            w("        _k = _ss + _bi * _iv\n")
-            w("        _batch = _nums[_bi * _bs : (_bi + 1) * _bs]\n")
-            w("        _factory_schedule.setdefault(_k, []).extend(_batch)\n")
+            w('# --- Particle factory wave schedule ---\n')
+            w(f"_factory_schedule = {_factory_schedule_data!r}\n")
+            w(f"_factory_body_numbers = {_factory_body_numbers!r}\n")
+            w("for _bnum in _factory_body_numbers:\n")
+            w(f"    chipy.{_rbdy_prefix}_SetInvisible(_bnum)\n")
+            w("_factory_step = 0\n")
             w('\n')
 
         # ── 7. Restart déjà géré après ReadDatbox (plus de SetStep) ───────────
@@ -1017,6 +1037,8 @@ class ComputeScriptGenerator:
 
         L("chipy.utilities_logMes('INCREMENT STEP')")
         L('chipy.IncrementStep()')
+        if _factory_active:
+            L('_factory_step += 1')
         if p.get('advanced_fatal_damping'):
             if use_RBDY2:
                 L('chipy.RBDY2_FatalDamping()')
@@ -1027,8 +1049,8 @@ class ComputeScriptGenerator:
         # ── 8a. Activation des vagues de factory dans la boucle ───────────────
         if _factory_active:
             L('# ── Particle Factory : activation des vagues planifiees ───')
-            L('if k in _factory_schedule:')
-            w(ind + '    for _bnum in _factory_schedule[k]:\n')
+            L('if _factory_step in _factory_schedule:')
+            w(ind + '    for _bnum in _factory_schedule[_factory_step]:\n')
             w(ind + f'        chipy.{_rbdy_prefix}_SetVisible(_bnum)\n')
             w('\n')
 

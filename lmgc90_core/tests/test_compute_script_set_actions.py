@@ -309,3 +309,38 @@ def test_group_indices_count_empty_rigid_avatars(
     script = _group_visibility_script(project, dimension)
 
     assert f"chipy.{visibility_function}(3)" in script
+
+
+def test_factory_waves_hide_population_until_its_scheduled_step():
+    project = Project(name="factory_waves", dimension=2)
+    project.avatars.append(pre.rigidDisk(
+        r=0.1, center=[0.0, 0.0], model="rigid", material="STEEL",
+    ))
+    population = ParticlePopulation.create(
+        avatar_type=AvatarType.RIGID_DISK,
+        material_name="STEEL",
+        model_name="rigid",
+        centers=[[0.2, 0.0], [0.4, 0.0]],
+        radii=[0.1, 0.1],
+        group_name="factory_wave_1",
+    )
+    project.populations.append(population)
+    project.population_groups["factory_wave_1"] = [population.population_id]
+    project.dynamic_vars["factory_injection"] = {
+        "waves": [{"group_name": "factory_wave_1", "start_step": 5}],
+    }
+
+    script = ComputeScriptGenerator(project).generate_string({
+        "use_mecaMAILx": False,
+    })
+
+    assert "_factory_schedule = {5: [2, 3]}" in script
+    assert "_factory_body_numbers = [2, 3]" in script
+    loop_start = script.index("for k in range(nb_steps):")
+    assert script.index("for _bnum in _factory_body_numbers:") < loop_start
+    assert script.index("chipy.RBDY2_SetInvisible(_bnum)") < loop_start
+    increment_step = script.index("chipy.IncrementStep()")
+    assert script.index("_factory_step += 1") > increment_step
+    assert "if _factory_step in _factory_schedule:" in script
+    assert "for _bnum in _factory_schedule[_factory_step]:" in script
+    ast.parse(script)

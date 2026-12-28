@@ -140,8 +140,15 @@ def create_preferences_dialog(prefs: "Preferences", parent=None):
             self.max_tree = QSpinBox()
             self.max_tree.setRange(100, 1_000_000)
             self.max_tree.setValue(int(prefs.max_tree_avatars))
-            self.script_loop = QCheckBox("pre.py : boucles compactes (script_use_loop)")
+            self.script_loop = QCheckBox(
+                "pre.py : boucles et dépôts granulométriques compacts"
+            )
             self.script_loop.setChecked(prefs.script_use_loop)
+            self.script_loop.setToolTip(
+                "Réémet les boucles géométriques et les dépôts granulométriques "
+                "depuis leur recette. Les coordonnées d'un dépôt peuvent différer "
+                "de celles enregistrées dans le projet."
+            )
             self.auto_view = QCheckBox("Rafraîchir le viewer automatiquement")
             self.auto_view.setChecked(prefs.auto_refresh_viewer)
             self.dof_def = QCheckBox("Viewer : case DOF cochée par défaut")

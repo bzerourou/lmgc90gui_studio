@@ -35,4 +35,6 @@ An avatar used as a loop template cannot be deleted while that loop exists. Dele
 
 Each copy is added to the project as an independent avatar. Applying a loop again adds a new series; it does not replace the previous generation. Give a distinct group name if you need to distinguish several series.
 
+With the **pre.py: compact geometric loops and granulometric deposits** preference enabled, the export can emit a loop from its parameters instead of listing every avatar. This compaction is used only while the generated copies still match the template and loop; an edited copy is emitted individually.
+
 Geometric loops do not directly change the physical properties of the model. To vary materials, models, DOF, visibility or granulometric parameters with an iteration expression, use **ForLoop**.

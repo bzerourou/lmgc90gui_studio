@@ -84,3 +84,25 @@ def test_pylmgc_deposit_sets_polygon_population_shape_parameters(
     population = granulo.deposit_population(config)
 
     assert population.extra_params["nb_vertices"] == nb_vertices
+
+
+def test_pylmgc_box_deposit_applies_configured_origin(monkeypatch):
+    monkeypatch.setitem(sys.modules, "pylmgc90", SimpleNamespace(pre=object()))
+    monkeypatch.setattr(
+        granulo, "_call_deposit",
+        lambda _pre, _config: (np.array([[0.2, 0.3]]), np.array([0.1])),
+    )
+    config = GranuloConfig(
+        nb_particles=1,
+        radius_min=0.1,
+        radius_max=0.2,
+        container_type="Box2D",
+        container_params={"lx": 1.0, "ly": 1.0, "x0": -1.0, "y0": 2.0},
+        material_name="MAT",
+        model_name="MODEL",
+        dimension=2,
+    )
+
+    population = granulo.deposit_population(config)
+
+    np.testing.assert_allclose(population.centers, [[-0.8, 2.3]])

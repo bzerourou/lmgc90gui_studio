@@ -8,6 +8,7 @@ from lmgc90_core import (
     PostProCommand, Project, pre,
     render_sbatch,
 )
+from lmgc90_core.entities import Loop
 from lmgc90_core.scenes.demos import falling_disks, sphere_stack
 
 
@@ -368,9 +369,111 @@ def test_pre_script_compacts_repeated_avatars_when_requested():
     assert "_avatar_batch_0.append(_body)" in compact
     assert "group_refs['pair'].extend(_avatar_batch_0)" in compact
     assert "for _body in group_refs['pair']:" in compact
-    assert "_body.translate(**{'dx': 0.25})" in compact
+    assert "_body.translate(dx=0.25)" in compact
     assert len(compact) < len(expanded)
     ast.parse(compact)
+
+
+def test_pre_script_compacts_unchanged_geometric_loop_from_recipe():
+    p = Project(name="loop_compact", dimension=2)
+    p.add(pre.material(name="STEEL", materialType="RIGID", density=7800))
+    p.add(pre.model(name="rigid", physics="MECAx", element="Rxx2D", dimension=2))
+    template = p.add(pre.rigidDisk(
+        r=0.1, center=[0.0, 0.0], model="rigid", material="STEEL",
+    ))
+    loop = Loop(
+        loop_type="circle", model_avatar_id=template.avatar_id,
+        count=12, radius=1.0, group_name="ring",
+    )
+    p.apply_loop(loop)
+
+    compact = p.to_pre_script(use_loop=True)
+    expanded = p.to_pre_script(use_loop=False)
+
+    assert "# 12 avatars from circle loop" in compact
+    assert "for _i in range(12):" in compact
+    assert "pre.rigidDisk(r=0.1, center=_center" in compact
+    assert "group_refs['ring'].extend(_loop_bodies_0)" in compact
+    assert compact.count("pre.rigidDisk(") == 2
+    assert len(compact) < len(expanded)
+    ast.parse(compact)
+
+
+def test_pre_script_keeps_edited_loop_avatar_explicit():
+    p = Project(name="edited_loop", dimension=2)
+    p.add(pre.material(name="STEEL", materialType="RIGID", density=7800))
+    p.add(pre.model(name="rigid", physics="MECAx", element="Rxx2D", dimension=2))
+    template = p.add(pre.rigidDisk(
+        r=0.1, center=[0.0, 0.0], model="rigid", material="STEEL",
+    ))
+    loop = Loop(
+        loop_type="line", model_avatar_id=template.avatar_id,
+        count=6, step=0.2,
+    )
+    generated = p.apply_loop(loop)
+    p.avatar(generated[0].avatar_id).radius = 0.15
+
+    compact = p.to_pre_script(use_loop=True)
+
+    assert "_loop_bodies_" not in compact
+    assert "([0.0, 0.0], 0.15)" in compact
+    ast.parse(compact)
+
+
+def test_pre_script_compact_granulo_replays_recipe_instead_of_arrays():
+    p = Project(name="granulo_compact", dimension=2)
+    p.add(pre.material(name="STEEL", materialType="RIGID", density=7800))
+    p.add(pre.model(name="rigid", physics="MECAx", element="Rxx2D", dimension=2))
+    config = GranuloConfig(
+        nb_particles=100, radius_min=0.02, radius_max=0.03,
+        container_type="Box2D",
+        container_params={"lx": 3.0, "ly": 3.0, "x0": -1.0, "y0": 0.5},
+        material_name="STEEL", model_name="rigid", seed=9,
+        group_name="factory_wave_1",
+    )
+    population = p.deposit(config)
+    p.dynamic_vars["factory_injection"] = {
+        "waves": [{"group_name": "factory_wave_1", "start_step": 401}],
+    }
+
+    compact = p.to_pre_script(use_loop=True)
+    expanded = p.to_pre_script(use_loop=False)
+    compact_prefix = f"_population_bodies_{population.population_id}"
+
+    assert "pre.granulo_Random(100, 0.02, 0.03, 9)" in compact
+    assert "pre.depositInBox2D(" in compact
+    assert "np.asarray([-1.0, 0.5], dtype=float)" in compact
+    assert 'raise RuntimeError("factory population' in compact
+    assert "Warning: granulometry changed; some particles were removed." in compact
+    assert "coordinates may differ from the saved scene" in compact
+    centers_assignment = f"centers_{population.population_id} = np.array("
+    assert centers_assignment not in compact
+    assert centers_assignment in expanded
+    assert compact_prefix in compact
+    assert len(compact) < len(expanded)
+    ast.parse(compact)
+
+
+def test_pre_script_uses_direct_3d_deposit_returns():
+    from lmgc90_core.pre_script import _emit_granulo_deposit
+
+    for container_type, params in (
+        ("Box3D", {"lx": 1.0, "ly": 1.0, "lz": 1.0}),
+        ("Sphere3D", {"r": 1.0}),
+    ):
+        config = GranuloConfig(
+            nb_particles=4, radius_min=0.02, radius_max=0.03,
+            container_type=container_type, container_params=params,
+            material_name="STEEL", model_name="rigid", dimension=3, seed=17,
+        )
+        lines, centers, radii, nb_placed = _emit_granulo_deposit(
+            config, "_radii", "_deposit",
+        )
+        script = "\n".join(lines)
+
+        assert f"{nb_placed}, {centers}, {radii} = pre.depositIn" in script
+        assert "_lmgc90_parse_deposit" not in script
+        ast.parse(script)
 
 
 def test_pre_script_dof_fields_and_color_target():
@@ -400,17 +503,13 @@ def test_pre_script_dof_fields_and_color_target():
     red_target = f"av_{red.avatar_id}"
     blue_target = f"av_{blue.avatar_id}"
     red_call = (
-        f"{red_target}.imposeInitValue(**"
-        + repr({"group": "all", "component": 1, "value": 0.25})
-        + ")"
+        f"{red_target}.imposeInitValue("
+        "group='all', component=1, value=0.25)"
     )
     blue_call = f"{blue_target}.imposeInitValue("
     rotate_call = (
-        f"{blue_target}.rotate(**"
-        + repr({
-            "description": "Euler", "phi": 0.1, "theta": 0.2, "psi": 0.3,
-        })
-        + ")"
+        f"{blue_target}.rotate("
+        "description='Euler', phi=0.1, theta=0.2, psi=0.3)"
     )
     assert red_call in script
     assert blue_call not in script
@@ -443,9 +542,7 @@ def test_pre_script_applies_group_dof_to_population_particles():
     assert f"group_refs['particles'].extend({bodies_ref})" in script
     assert "for _body in group_refs['particles']:" in script
     assert (
-        "_body.imposeDrivenDof(**"
-        + repr({"component": 1, "dofty": "vlocy", "ct": 0.0})
-        + ")"
+        "_body.imposeDrivenDof(component=1, dofty='vlocy', ct=0.0)"
     ) in script
     assert "av_pop_" not in script
     ast.parse(script)

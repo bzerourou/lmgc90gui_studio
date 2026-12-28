@@ -823,9 +823,12 @@ class Project:
 
 
     def apply_masonry(self, config: MasonryConfig) -> list[Avatar]:
-        # planar layout in XY; valid in 2D and 3D projects (lz / paneresse use dimension)
+        if int(config.dimension) != int(self.dimension):
+            raise ValidationError(
+                f"masonry is configured for {config.dimension}D, "
+                f"but the project is {self.dimension}D"
+            )
         self._normalize_entity_names(config)
-        config.dimension = int(self.dimension)
         generated = expand_masonry(config)
         for av in generated:
             self._check_avatar(av)

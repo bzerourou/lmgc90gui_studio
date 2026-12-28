@@ -53,6 +53,28 @@ def test_numpy_box_is_deterministic():
     assert np.all(centers[:, 1] + radii <= 1.2 + 1e-9)
 
 
+def test_numpy_box_applies_configured_origin():
+    base = GranuloConfig(
+        nb_particles=8, radius_min=0.03, radius_max=0.05,
+        container_type="Box2D", container_params={"lx": 1.2, "ly": 1.2},
+        material_name="STEEL", model_name="rigid", seed=7,
+    )
+    shifted = GranuloConfig(
+        nb_particles=8, radius_min=0.03, radius_max=0.05,
+        container_type="Box2D",
+        container_params={"lx": 1.2, "ly": 1.2, "x0": -2.0, "y0": 3.0},
+        material_name="STEEL", model_name="rigid", seed=7,
+    )
+
+    base_centers = NumpyGranulo().deposit(base).population.centers
+    shifted_centers = NumpyGranulo().deposit(shifted).population.centers
+
+    np.testing.assert_allclose(
+        shifted_centers - base_centers,
+        np.tile([-2.0, 3.0], (len(base_centers), 1)),
+    )
+
+
 def test_particles_do_not_overlap():
     cfg = GranuloConfig(
         nb_particles=40, radius_min=0.04, radius_max=0.04,

@@ -35,4 +35,6 @@ Un avatar utilisé comme modèle ne peut pas être supprimé tant que la boucle 
 
 Chaque copie est ajoutée au projet comme un avatar indépendant. Appliquer de nouveau une boucle ajoute une nouvelle série ; cela ne remplace pas la génération précédente. Donnez un nom de groupe distinct si vous devez distinguer plusieurs séries.
 
+Avec l’option de préférences **pre.py : boucles et dépôts granulométriques compacts**, l’export peut réémettre une boucle depuis ses paramètres plutôt que lister chaque avatar. Cette compaction n’est utilisée que si les copies sont toujours conformes au modèle et à la boucle ; une copie modifiée reste émise individuellement.
+
 Les boucles géométriques ne modifient pas directement les propriétés physiques du modèle. Pour faire varier matériaux, modèles, DOF, visibilité ou paramètres granulométriques avec une expression d’itération, utilisez **ForLoop**.

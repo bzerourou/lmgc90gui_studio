@@ -4,17 +4,18 @@ Patterns mirror the legacy masonery_wizard / masonry_tab:
   Standard, Running Bond, Stack Bond, Flemish Bond,
   Paneresse simple, Paneresse double (3D-oriented; pure layout for Studio).
 
-Each brick is a rigidPolygon (4 vertices) so it serialises and appears in pre.py.
-Paneresse options are stored in wall_params for engine / pre.paneresse_* rebuild.
+Preview avatars retain the brick recipe so pre.py can use pylmgc90's
+brick2D/brick3D builders and deformable/extrusion routines.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import List, Optional
+from dataclasses import dataclass, field
+from typing import Optional
+from uuid import uuid4
 
 from .entities import Avatar
 from .pre import rigidPolygon, rigidPolyhedron
-from .types import AvatarOrigin
+from .types import AvatarOrigin, AvatarType
 
 
 @dataclass
@@ -49,6 +50,12 @@ class MasonryConfig:
     rotate_center: Optional[tuple[float, float, float]] = None
     copy_offset: Optional[tuple[float, float, float]] = None
     n_copies: int = 0
+    construction: str = "rigid"  # rigid | deformable | exploded
+    extrude_3d: bool = False
+    mesh_type: str = "Q4"
+    nb_elem_x: int = 2
+    nb_elem_y: int = 1
+    generation_id: str = field(default_factory=lambda: uuid4().hex)
 
     def to_dict(self) -> dict:
         d = {}
@@ -230,6 +237,26 @@ def expand_masonry(config: MasonryConfig) -> list[Avatar]:
         raise ValueError("n_courses and n_columns must be >= 1")
     if config.brick_lx <= 0 or config.brick_ly <= 0:
         raise ValueError("brick sizes must be positive")
+    if config.dimension not in (2, 3):
+        raise ValueError("masonry dimension must be 2 or 3")
+    if config.dimension == 3 and config.brick_lz <= 0:
+        raise ValueError("brick depth must be positive")
+    if config.construction not in ("rigid", "deformable", "exploded"):
+        raise ValueError(
+            f"unsupported masonry construction {config.construction!r}"
+        )
+    if config.construction != "rigid" and config.dimension != 2:
+        raise ValueError(
+            "deformable and exploded bricks are supported only in 2D"
+        )
+    if config.extrude_3d and (
+        config.dimension != 3 or config.construction != "rigid"
+    ):
+        raise ValueError("extrudeRigids requires rigid bricks in a 3D project")
+    if config.mesh_type not in ("Q4", "Q8", "2T3", "4T3"):
+        raise ValueError(f"unsupported brick mesh type {config.mesh_type!r}")
+    if config.nb_elem_x < 1 or config.nb_elem_y < 1:
+        raise ValueError("brick mesh subdivisions must be positive")
 
     bond = _normalize_bond(config.bond)
     if bond in ("paneresse_simple", "paneresse_double") and int(config.dimension) != 3:
@@ -257,13 +284,15 @@ def expand_masonry(config: MasonryConfig) -> list[Avatar]:
     avatars: list[Avatar] = []
     for off_x, off_y, off_z in copies:
         for cx, cy, cz, blx, bly in centers:
-            x = cx + tx + off_x
-            y = cy + ty + off_y
-            z = cz + tz + off_z
             if int(config.dimension) == 3:
-                lz = float(config.brick_lz) if config.brick_lz > 0 else blx * 0.5
+                # LMGC90 brick3D uses X=length, Y=depth, Z=height.
+                x = cx + tx + off_x
+                y = cz + ty + off_y
+                z = cy + tz + off_z
                 center = [x, y, z]
-                box = _box_vertices(x, y, z, blx, bly, lz)
+                box = _box_vertices(
+                    x, y, z, blx, config.brick_lz, bly,
+                )
                 av = rigidPolyhedron(
                     center=center,
                     model=config.model_name,
@@ -274,22 +303,69 @@ def expand_masonry(config: MasonryConfig) -> list[Avatar]:
                     nb_vertices=len(box),
                 )
             else:
+                x = cx + tx + off_x
+                y = cy + ty + off_y
                 center = [x, y]
-                av = rigidPolygon(
-                    center=center,
-                    model=config.model_name,
-                    material=config.material_name,
-                    color=config.color,
-                    generation_type="vertices",
-                    vertices=_rect_vertices(x, y, blx, bly),
-                )
+                if config.construction == "rigid":
+                    av = rigidPolygon(
+                        center=center,
+                        model=config.model_name,
+                        material=config.material_name,
+                        color=config.color,
+                        generation_type="vertices",
+                        vertices=_rect_vertices(x, y, blx, bly),
+                    )
+                else:
+                    source = (
+                        "explodedDeformableBrick"
+                        if config.construction == "exploded"
+                        else "deformableBrick"
+                    )
+                    av = Avatar(
+                        avatar_type=AvatarType.MESH_DEFORMABLE,
+                        center=center,
+                        material_name=config.material_name,
+                        model_name=config.model_name,
+                        color=config.color,
+                        mesh_params={
+                            "geom": "Rectangle",
+                            "source": source,
+                            "dim": 2,
+                            "cx": x,
+                            "cy": y,
+                            "lx": blx,
+                            "ly": bly,
+                            "brick_lx": blx,
+                            "brick_ly": bly,
+                            "brick_name": config.brick_name,
+                            "mesh_type": config.mesh_type,
+                            "nb_elem_x": config.nb_elem_x,
+                            "nb_elem_y": config.nb_elem_y,
+                            "apabh": (
+                                None if config.construction == "exploded"
+                                else [0.25, 0.75]
+                            ),
+                            "apabv": (
+                                None if config.construction == "exploded"
+                                else [0.25, 0.75]
+                            ),
+                            "colors": ["HORIx", "VERTx", "HORIx", "VERTx"],
+                            "exploded_color": config.color,
+                        },
+                    )
             av.origin = AvatarOrigin.FACTORY
             av.wall_params = {
                 "l": blx,
                 "h": bly,
                 "lz": config.brick_lz,
+                "brick_lx": blx,
+                "brick_ly": bly,
                 "brick_name": config.brick_name,
                 "masonry": True,
+                "masonry_native": True,
+                "masonry_id": config.generation_id,
+                "masonry_construction": config.construction,
+                "masonry_extrude": bool(config.extrude_3d),
                 "bond": bond,
                 "disposition": config.disposition,
                 "first_brick_type": config.first_brick_type,

@@ -42,6 +42,18 @@ def deposit_population(
     if centers_a.ndim == 1:
         dim = 3 if config.dimension == 3 else 2
         centers_a = centers_a.reshape(-1, dim)
+    container = (config.container_type or "").lower().replace("_", "")
+    if container in ("box2d", "box", "depositinbox2d"):
+        centers_a = centers_a + np.asarray([
+            float(config.container_params.get("x0", 0.0)),
+            float(config.container_params.get("y0", 0.0)),
+        ])
+    elif container in ("box3d", "depositinbox3d"):
+        centers_a = centers_a + np.asarray([
+            float(config.container_params.get("x0", 0.0)),
+            float(config.container_params.get("y0", 0.0)),
+            float(config.container_params.get("z0", 0.0)),
+        ])
     atype = avatar_type or AvatarType(config.avatar_type)
     pop = ParticlePopulation.create(
         avatar_type=atype,

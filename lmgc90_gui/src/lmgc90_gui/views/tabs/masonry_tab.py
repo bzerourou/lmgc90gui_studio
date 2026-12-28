@@ -18,9 +18,11 @@ def create_masonry_tab(parent=None):
                 "Dimension → Matériau → Modèle → Brique → Appareil → "
                 "Transform → Génération.<br/><br/>"
                 "Appareils : <b>Standard</b>, <b>Running Bond</b>, "
-                "<b>Stack Bond</b>, <b>Flemish Bond</b>.<br/>"
-                "Briques = <code>rigidPolygon</code> dans le Project "
-                "(pas d'injection pylmgc directe)."
+                "<b>Stack Bond</b>, <b>Flemish Bond</b>, "
+                "<b>Paneresse</b>.<br/>"
+                "Construction : <code>rigidBrick</code>, "
+                "<code>deformableBrick</code>, <code>explodedDeformableBrick</code> "
+                "et extrusion 3D via <code>extrudeRigids</code>."
             ))
             btn = QPushButton("Ouvrir l'assistant MasonryWizard…")
             btn.setMinimumHeight(40)

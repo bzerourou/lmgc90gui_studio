@@ -9,11 +9,14 @@ import ast
 from dataclasses import dataclass
 from typing import Any
 
-from .entities import Avatar, ContactLaw, GranuloConfig, Material, Model, VisibilityRule
+from .entities import (
+    Avatar, ContactLaw, GranuloConfig, Loop, Material, Model, VisibilityRule,
+)
 from .population import ParticlePopulation
 from .project import Project
 from .types import (
-    AvatarType, RIGID_AVATARS_2D, RIGID_AVATARS_3D, STUDIO_ONLY_KEYS,
+    AvatarType, LOOP_ALIASES, RIGID_AVATARS_2D, RIGID_AVATARS_3D,
+    STUDIO_ONLY_KEYS,
     material_type_name,
 )
 import re
@@ -52,6 +55,36 @@ def project_gravity(project: Project) -> list[float] | None:
     if len(normalized) == 2:
         normalized.append(0.0)
     return normalized
+
+
+def _factory_population_ids(project: Project) -> set[str]:
+    config = project.dynamic_vars.get("factory_injection")
+    if isinstance(config, str):
+        try:
+            config = ast.literal_eval(config)
+        except (SyntaxError, ValueError) as exc:
+            raise ValueError("factory_injection metadata must be a mapping") from exc
+    if config is None:
+        return set()
+    if not isinstance(config, dict):
+        raise ValueError("factory_injection metadata must be a mapping")
+
+    waves = config.get("waves", [])
+    if not isinstance(waves, (list, tuple)):
+        raise ValueError("factory_injection waves must be a list")
+    group_names = {str(config.get("tank_group") or "")}
+    for wave in waves:
+        if not isinstance(wave, dict):
+            raise ValueError("each factory wave must be a mapping")
+        group_name = str(wave.get("group_name") or "").strip()
+        if not group_name:
+            raise ValueError("each factory wave requires a group_name")
+        group_names.add(group_name)
+    return {
+        population_id
+        for group_name in group_names
+        for population_id in project.population_groups.get(group_name, [])
+    }
 
 
 def emit_pre(project: Project, *, use_loop: bool = False) -> str:
@@ -98,10 +131,47 @@ def emit_pre(project: Project, *, use_loop: bool = False) -> str:
 
     L("# --- avatars ---")
     avatar_refs: dict[str, str] = {}
+    masonry_extrusions = _masonry_extrusion_batches(project.avatars)
+    extrusion_by_avatar = {
+        avatar.avatar_id: (batch_id, batch)
+        for batch_id, batch in masonry_extrusions.items()
+        for avatar in batch
+    }
+    emitted_extrusions: set[str] = set()
+    compact_loops = _compactable_loop_batches(project) if use_loop else {}
     i = 0
     batch_number = 0
+    loop_batch_number = 0
     while i < len(project.avatars):
         av = project.avatars[i]
+        extrusion = extrusion_by_avatar.get(av.avatar_id)
+        if extrusion is not None:
+            batch_id, batch = extrusion
+            if batch_id not in emitted_extrusions:
+                for line in _emit_masonry_extrusion_batch(batch):
+                    L(line)
+                for index, item in enumerate(batch):
+                    avatar_refs[item.avatar_id] = (
+                        f"_masonry_extruded_{_ident(batch_id)}[{index}]"
+                    )
+                emitted_extrusions.add(batch_id)
+                L()
+            i += 1
+            continue
+        loop_batch = compact_loops.get(i)
+        if loop_batch is not None:
+            loop, template, batch = loop_batch
+            batch_ref = f"_loop_bodies_{loop_batch_number}"
+            for line in _emit_loop_batch(
+                loop, template, project.dimension, batch_ref,
+            ):
+                L(line)
+            for index, item in enumerate(batch):
+                avatar_refs[item.avatar_id] = f"{batch_ref}[{index}]"
+            loop_batch_number += 1
+            i += len(batch)
+            L()
+            continue
         if _is_rigids_from_mesh2d(av):
             L(_emit_rigids_from_mesh2d(av))
             bodies_ref = _mesh_rigids_ref(av)
@@ -115,6 +185,8 @@ def emit_pre(project: Project, *, use_loop: bool = False) -> str:
         run_end = i + 1
         if signature is not None:
             while run_end < len(project.avatars):
+                if run_end in compact_loops:
+                    break
                 next_signature = _loop_avatar_signature(project.avatars[run_end])
                 if next_signature != signature:
                     break
@@ -177,11 +249,22 @@ def emit_pre(project: Project, *, use_loop: bool = False) -> str:
             continue
 
         L(_emit_avatar(av))
-        ref = f"av_{_ident(av.avatar_id)}"
-        avatar_refs[av.avatar_id] = ref
-        for line in _emit_contactors(av):
-            L(line)
-        L(f"bodies.addAvatar({ref})")
+        if _is_exploded_brick(av):
+            ref = _exploded_bodies_ref(av)
+            avatar_refs[av.avatar_id] = ref
+            extra_contactors = _emit_contactors(av, body_ref="_body")
+            if extra_contactors:
+                L(f"for _body in {ref}:")
+                for line in extra_contactors:
+                    L(f"    {line}")
+            L(f"for _body in {ref}:")
+            L("    bodies.addAvatar(_body)")
+        else:
+            ref = f"av_{_ident(av.avatar_id)}"
+            avatar_refs[av.avatar_id] = ref
+            for line in _emit_contactors(av):
+                L(line)
+            L(f"bodies.addAvatar({ref})")
         L()
         i += 1
 
@@ -190,18 +273,27 @@ def emit_pre(project: Project, *, use_loop: bool = False) -> str:
         for config in project.granulo
         if config.population_id is not None
     }
+    factory_population_ids = _factory_population_ids(project)
     if project.populations:
         L("# --- particle populations ---")
-        if any(
-
-            _uses_deposit_script(population_configs.get(pop.population_id))
-            for pop in project.populations
-        ):
-            L(_granulo_script_helper())
-            L()
         for pop in project.populations:
             config = population_configs.get(pop.population_id)
-            L(_emit_population(pop, config))
+            L(_emit_population(pop, config, compact=use_loop))
+            if (
+                pop.population_id in factory_population_ids
+                and _uses_deposit_script(config, compact=use_loop)
+            ):
+                ident = _ident(pop.population_id)
+                error_message = (
+                    f"factory population {pop.population_id!r} deposited only "
+                    "{} of {} particles"
+                )
+                L(f"if _granulo_{ident}_nb_placed != len(_granulo_{ident}_radii):")
+                L(
+                    f"    raise RuntimeError({error_message!r}.format("
+                    f"_granulo_{ident}_nb_placed, "
+                    f"len(_granulo_{ident}_radii)))"
+                )
             L()
 
     unlinked_configs = [
@@ -287,14 +379,155 @@ def emit_equivalent(project: Project, obj) -> str:
         return _emit_granulo_radii(obj)
     return f"# no pre.* equivalent for {type(obj).__name__}"
 
-def _uses_deposit_script(config) -> bool:
-    """Régénération par depositIn* seulement si elle est reproductible."""
+def _uses_deposit_script(config, *, compact: bool = False) -> bool:
+    """Choose recipe-based output for compact exports or seeded pylmgc deposits."""
     return (
         config is not None
         and config.create_avatars
-        and config.backend == "pylmgc"
-        and config.seed is not None
+        and (
+            compact
+            or (config.backend == "pylmgc" and config.seed is not None)
+        )
     )
+
+
+def _compactable_loop_batches(
+    project: Project,
+) -> dict[int, tuple[Loop, Avatar, list[Avatar]]]:
+    from .generate import loop_positions
+
+    avatar_indices = {
+        avatar.avatar_id: index for index, avatar in enumerate(project.avatars)
+    }
+    avatars_by_id = {avatar.avatar_id: avatar for avatar in project.avatars}
+    compact: dict[int, tuple[Loop, Avatar, list[Avatar]]] = {}
+    claimed_ids: set[str] = set()
+
+    for loop in project.loops:
+        generated_ids = list(loop.generated_ids)
+        if (
+            not generated_ids
+            or len(generated_ids) != loop.count
+            or len(set(generated_ids)) != len(generated_ids)
+            or any(
+                avatar_id not in avatar_indices for avatar_id in generated_ids
+            )
+            or any(avatar_id in claimed_ids for avatar_id in generated_ids)
+        ):
+            continue
+
+        indices = [avatar_indices[avatar_id] for avatar_id in generated_ids]
+        start = min(indices)
+        if indices != list(range(start, start + len(generated_ids))):
+            continue
+
+        template = avatars_by_id.get(loop.model_avatar_id)
+        batch = [avatars_by_id[avatar_id] for avatar_id in generated_ids]
+        if template is None or _loop_avatar_signature(template) is None:
+            continue
+        try:
+            positions = loop_positions(loop, dimension=project.dimension)
+        except (ValueError, ZeroDivisionError):
+            continue
+        if len(positions) != len(batch):
+            continue
+        if any(
+            avatar.center != position
+            or _loop_template_signature(avatar)
+            != _loop_template_signature(template)
+            for avatar, position in zip(batch, positions)
+        ):
+            continue
+
+        compact_lines = _emit_loop_batch(
+            loop, template, project.dimension, "_loop_bodies",
+        )
+        expanded_lines = []
+        for avatar in batch:
+            expanded_lines.append(_emit_avatar(avatar))
+            expanded_lines.extend(_emit_contactors(avatar))
+            expanded_lines.append(
+                f"bodies.addAvatar(av_{_ident(avatar.avatar_id)})"
+            )
+        if len("\n".join(compact_lines)) >= len("\n".join(expanded_lines)):
+            continue
+
+        compact[start] = (loop, template, batch)
+        claimed_ids.update(generated_ids)
+    return compact
+
+
+def _loop_template_signature(avatar: Avatar) -> dict:
+    signature = avatar.to_dict()
+    for key in ("avatar_id", "center", "__origin"):
+        signature.pop(key, None)
+    return signature
+
+
+def _emit_loop_batch(
+    loop: Loop,
+    template: Avatar,
+    dimension: int,
+    bodies_ref: str,
+) -> list[str]:
+    kind = LOOP_ALIASES.get(loop.loop_type, loop.loop_type)
+    count = int(loop.count)
+    x, y, z = loop.offset_x, loop.offset_y, loop.offset_z
+
+    if kind == "circle":
+        center = (
+            f"[{x!r} + {loop.radius!r} * math.cos(2 * math.pi * _i / {count}), "
+            f"{y!r} + {loop.radius!r} * math.sin(2 * math.pi * _i / {count})"
+        )
+    elif kind == "grid":
+        center = (
+            f"[{x!r} + (_i % _side) * {loop.step!r}, "
+            f"{y!r} + (_i // _side) * {loop.step!r}"
+        )
+    elif kind == "line":
+        if loop.invert_axis:
+            center = f"[{x!r}, {y!r} + _i * {loop.step!r}"
+        else:
+            center = f"[{x!r} + _i * {loop.step!r}, {y!r}"
+    elif kind == "spiral":
+        center = (
+            f"[{x!r} + _loop_radius * math.cos(_angle), "
+            f"{y!r} + _loop_radius * math.sin(_angle)"
+        )
+    else:
+        raise ValueError(f"unknown loop type {loop.loop_type!r}")
+
+    if dimension == 3:
+        center += f", {z!r}"
+    center += "]"
+
+    lines = [
+        f"# {count} avatars from {kind} loop",
+        f"{bodies_ref} = []",
+    ]
+    if kind == "grid":
+        lines.append(f"_side = max(1, int(math.ceil(math.sqrt({count}))))")
+    lines.append(f"for _i in range({count}):")
+    if kind == "spiral":
+        lines.extend((
+            f"    _angle = 2 * math.pi * _i / max(1, {count} // 5)",
+            f"    _loop_radius = {loop.radius!r} + _i * {loop.spiral_factor!r}",
+        ))
+    lines.append(f"    _center = {center}")
+    lines.append(
+        "    " + _emit_avatar(
+            template, center_expr="_center", variable="_body",
+        )
+    )
+    lines.extend(
+        "    " + line
+        for line in _emit_contactors(template, body_ref="_body")
+    )
+    lines.extend((
+        f"    {bodies_ref}.append(_body)",
+        "    bodies.addAvatar(_body)",
+    ))
+    return lines
 
 
 def _ident(avatar_id: str) -> str:
@@ -429,43 +662,12 @@ def _granulo_ident(identifier: str) -> str:
     return _ident(identifier)
 
 
-def _granulo_script_helper() -> str:
-    return '''def _lmgc90_parse_deposit(result, radii_in, dimension):
-    if not isinstance(result, (tuple, list)):
-        raise ValueError(f"unexpected deposit return type {type(result)}")
-    if len(result) == 3:
-        nb_laid, coors, radii_out = result
-    elif len(result) == 2:
-        coors, radii_out = result
-        nb_laid = -1
-    else:
-        raise ValueError(
-            f"deposit returned {len(result)} values, expected 2 or 3"
-        )
-    centers = np.asarray(coors, dtype=float)
-    if centers.size == 0:
-        centers = np.zeros((0, dimension), dtype=float)
-    elif centers.ndim == 1:
-        centers = centers.reshape((-1, dimension))
-    elif centers.ndim != 2:
-        raise ValueError(f"unexpected deposited coordinate shape {centers.shape}")
-    elif centers.shape[1] != dimension and centers.shape[0] == dimension:
-        centers = centers.T
-    if nb_laid >= 0:
-        centers = centers[:int(nb_laid)]
-    radii = np.asarray(radii_out, dtype=float).reshape(-1)[:len(centers)]
-    if len(radii) != len(centers):
-        radii = np.asarray(radii_in, dtype=float).reshape(-1)[:len(centers)]
-    return centers, radii
-'''
-
-
 def _emit_granulo_radii(config: GranuloConfig, *, variable: str | None = None) -> str:
     variable = variable or f"_granulo_radii_{_granulo_ident(config.generation_id)}"
     distribution = config.distribution_type or "granulo_Random"
     count = int(config.nb_particles)
     rmin, rmax = float(config.radius_min), float(config.radius_max)
-    seed = f", seed={config.seed!r}"
+    seed = f", {config.seed!r}"
     params = config.distribution_params or {}
 
     if distribution == "granulo_ReadFromFile":
@@ -513,130 +715,98 @@ def _emit_granulo_deposit(
     config: GranuloConfig,
     radii_variable: str,
     prefix: str,
-) -> tuple[list[str], str, str]:
+) -> tuple[list[str], str, str, str]:
     container = (config.container_type or "Box2D").lower().replace("_", "")
     params = config.container_params or {}
-    dimension = int(config.dimension or 2)
 
-    result = f"{prefix}_deposit"
     centers = f"{prefix}_centers"
     radii_out = f"{prefix}_deposited_radii"
+    nb_placed = f"{prefix}_nb_placed"
     call_lines: list[str]
 
     if container in ("box2d", "box", "depositinbox2d"):
         lx = float(params.get("lx", params.get("xmax", 1.0) - params.get("xmin", 0.0)))
         ly = float(params.get("ly", params.get("ymax", 1.0) - params.get("ymin", 0.0)))
         call_lines = [
-            f"{result} = pre.depositInBox2D({radii_variable}, {lx!r}, {ly!r})"
+            f"{nb_placed}, {centers}, {radii_out} = "
+            f"pre.depositInBox2D({radii_variable}, {lx!r}, {ly!r})"
         ]
-        dimension = 2
     elif container in ("box3d", "depositinbox3d"):
         lx = float(params.get("lx", 1.0))
         ly = float(params.get("ly", 1.0))
         lz = float(params.get("lz", 1.0))
         call_lines = [
-            "try:",
-            f"    {result} = pre.depositInBox3D("
-            f"{radii_variable}, {lx!r}, {ly!r}, {lz!r})",
-            "except TypeError:",
-            f"    {result} = pre.depositInBox3D("
-            f"{radii_variable}, [0.0, 0.0, 0.0], [{lx!r}, {ly!r}, {lz!r}])",
+            f"{nb_placed}, {centers}, {radii_out} = "
+            f"pre.depositInBox3D({radii_variable}, {lx!r}, {ly!r}, {lz!r})"
         ]
-        dimension = 3
     elif container == "disk2d":
         radius = float(params.get("r", 1.0))
         call_lines = [
-            f"_deposit_fn = getattr(pre, 'depositInDisk2D', None) or "
-            "getattr(pre, 'depositInDrum2D', None)",
-            "if _deposit_fn is None:",
-            "    raise ValueError('pylmgc90.pre has no disk deposit function')",
-            "try:",
-            f"    {result} = _deposit_fn({radii_variable}, {radius!r})",
-            "except TypeError:",
-            f"    {result} = _deposit_fn({radii_variable}, r={radius!r})",
+            f"{nb_placed}, {centers}, {radii_out} = "
+            f"pre.depositInDisk2D({radii_variable}, {radius!r})"
         ]
-        dimension = 2
     elif container == "drum2d":
         radius = float(params.get("r", 1.0))
         call_lines = [
-            f"_deposit_fn = getattr(pre, 'depositInDrum2D', None) or "
-            "getattr(pre, 'depositInDisk2D', None)",
-            "if _deposit_fn is None:",
-            "    raise ValueError('pylmgc90.pre has no drum deposit function')",
-            "try:",
-            f"    {result} = _deposit_fn({radii_variable}, {radius!r})",
-            "except TypeError:",
-            f"    {result} = _deposit_fn({radii_variable}, radius={radius!r})",
+            f"{nb_placed}, {centers}, {radii_out} = "
+            f"pre.depositInDrum2D({radii_variable}, {radius!r})"
         ]
-        dimension = 2
     elif container in ("couette2d", "couette"):
         rint, rext = float(params.get("rint", 1.0)), float(params.get("rext", 2.0))
         call_lines = [
-            "_deposit_fn = (getattr(pre, 'depositInCouette2D', None) or "
-            "getattr(pre, 'depositIn2DCouette', None) or "
-            "getattr(pre, 'depositInCouette', None))",
-            "if _deposit_fn is None:",
-            "    raise ValueError('pylmgc90.pre has no Couette deposit function')",
-            "try:",
-            f"    {result} = _deposit_fn({radii_variable}, {rint!r}, {rext!r})",
-            "except TypeError:",
-            "    try:",
-            f"        {result} = _deposit_fn("
-            f"{radii_variable}, r_int={rint!r}, r_ext={rext!r})",
-            "    except TypeError:",
-            f"        {result} = _deposit_fn("
-            f"{radii_variable}, [{rint!r}, {rext!r}])",
+            f"{nb_placed}, {centers}, {radii_out} = "
+            f"pre.depositInCouette2D({radii_variable}, {rint!r}, {rext!r})"
         ]
-        dimension = 2
     elif container in ("sphere3d", "depositinsphere3d", "sphere"):
         radius = float(params.get("r", params.get("R", 1.0)))
         call_lines = [
-            "try:",
-            f"    {result} = pre.depositInSphere3D("
-            f"{radii_variable}, {radius!r}, [0.0, 0.0, 0.0])",
-            "except TypeError:",
-            "    try:",
-            f"        {result} = pre.depositInSphere3D("
-            f"{radii_variable}, {radius!r})",
-            "    except TypeError:",
-            f"        {result} = pre.depositInSphere3D("
-            f"{radii_variable}, radius={radius!r})",
+            f"{nb_placed}, {centers}, {radii_out} = "
+            f"pre.depositInSphere3D("
+            f"{radii_variable}, {radius!r}, [0.0, 0.0, 0.0])"
         ]
-        dimension = 3
     elif container in ("cylinder3d", "depositincylinder3d", "cylinder"):
         radius = float(params.get("R", params.get("r", 7.5)))
         height = float(params.get("lz", 10.0))
         call_lines = [
-            "try:",
-            f"    {result} = pre.depositInCylinder3D("
-            f"{radii_variable}, {radius!r}, {height!r}, seed={config.seed!r})",
-            "except TypeError:",
-            "    try:",
-            f"        {result} = pre.depositInCylinder3D("
-            f"{radii_variable}, {radius!r}, {height!r})",
-            "    except TypeError:",
-            f"        {result} = pre.depositInCylinder3D("
-            f"{radii_variable}, radius={radius!r}, height={height!r})",
+            f"{nb_placed}, {centers}, {radii_out} = "
+            f"pre.depositInCylinder3D("
+            f"{radii_variable}, {radius!r}, {height!r}, seed={config.seed!r})"
         ]
-        dimension = 3
     else:
         raise ValueError(
             f"unsupported granulo container {config.container_type!r} "
             f"(config {config.generation_id!r})"
         )
 
-    return (
-        [
-            *call_lines,
-            f"{centers}, {radii_out} = _lmgc90_parse_deposit("
-            f"{result}, {radii_variable}, {dimension})",
-        ],
-        centers,
-        radii_out,
-    )
+    if container in ("box2d", "box", "depositinbox2d"):
+        origin = [float(params.get("x0", 0.0)), float(params.get("y0", 0.0))]
+    elif container in ("box3d", "depositinbox3d"):
+        origin = [
+            float(params.get("x0", 0.0)),
+            float(params.get("y0", 0.0)),
+            float(params.get("z0", 0.0)),
+        ]
+    else:
+        origin = []
+    if any(origin):
+        call_lines.append(
+            f"{centers} = np.asarray({centers}, dtype=float) "
+            f"+ np.asarray({origin!r}, dtype=float)"
+        )
+
+    return call_lines, centers, radii_out, nb_placed
 
 
 def _kw(d: dict[str, Any]) -> str:
+    if not d:
+        return ""
+    if all(
+        isinstance(key, str)
+        and key.isidentifier()
+        and not keyword.iskeyword(key)
+        for key in d
+    ):
+        return ", ".join(f"{key}={value!r}" for key, value in d.items())
     return f"**{d!r}"
 
 
@@ -660,7 +830,7 @@ def _emit_model(m: Model) -> str:
 def _loop_avatar_signature(av: Avatar) -> str | None:
     if av.avatar_type in (
         AvatarType.MESH_DEFORMABLE, AvatarType.EMPTY_AVATAR,
-    ):
+    ) or (av.wall_params or {}).get("masonry_extrude"):
         return None
     if any(
         str(contactor.get("shape", "")).upper() == "POLYR"
@@ -676,6 +846,94 @@ def _loop_avatar_signature(av: Avatar) -> str | None:
         ),
         *_emit_contactors(av, body_ref="_body"),
     ))
+
+
+def _is_exploded_brick(avatar: Avatar) -> bool:
+    return (
+        avatar.avatar_type == AvatarType.MESH_DEFORMABLE
+        and (avatar.mesh_params or {}).get("source")
+        == "explodedDeformableBrick"
+    )
+
+
+def _exploded_bodies_ref(avatar: Avatar) -> str:
+    return f"_exploded_bodies_{_ident(avatar.avatar_id)}"
+
+
+def _is_avatar_list_ref(avatar_ref: str) -> bool:
+    return avatar_ref.startswith("_exploded_bodies_")
+
+
+def _masonry_extrusion_batches(
+    avatars: list[Avatar],
+) -> dict[str, list[Avatar]]:
+    batches: dict[str, list[Avatar]] = {}
+    for avatar in avatars:
+        params = avatar.wall_params or {}
+        if not params.get("masonry_extrude"):
+            continue
+        batch_id = params.get("masonry_id")
+        if not batch_id:
+            raise ValueError(
+                f"3D masonry avatar {avatar.avatar_id!r} has no batch id"
+            )
+        batches.setdefault(str(batch_id), []).append(avatar)
+    return batches
+
+
+def _emit_masonry_extrusion_batch(avatars: list[Avatar]) -> list[str]:
+    if not avatars:
+        return []
+    first = avatars[0]
+    first_params = first.wall_params or {}
+    depth = float(first_params["lz"])
+    if any(
+        avatar.model_name != first.model_name
+        or avatar.material_name != first.material_name
+        or float((avatar.wall_params or {}).get("lz", -1.0)) != depth
+        for avatar in avatars
+    ):
+        raise ValueError("one extrudeRigids batch must share model, material, depth")
+
+    batch_id = str(first_params["masonry_id"])
+    suffix = _ident(batch_id)
+    inputs = f"_masonry_2d_{suffix}"
+    output = f"_masonry_extruded_{suffix}"
+    model_2d = f"_masonry_model_2d_{suffix}"
+    lines = [
+        f"{inputs} = pre.avatars()",
+        f"{model_2d} = pre.model("
+        "name='R2D__', physics='MECAx', element='Rxx2D', dimension=2)",
+    ]
+    for avatar in avatars:
+        params = avatar.wall_params or {}
+        ident = _ident(avatar.avatar_id)
+        brick = f"_brick2d_{ident}"
+        body = f"_body2d_{ident}"
+        lines.extend((
+            f"{brick} = pre.brick2D("
+            f"{params['brick_name']!r}, {float(params['brick_lx'])!r}, "
+            f"{float(params['brick_ly'])!r})",
+            f"{body} = {brick}.rigidBrick("
+            f"center=[{float(avatar.center[0])!r}, "
+            f"{float(avatar.center[2])!r}], model={model_2d}, "
+            f"material={_material_ref(avatar.material_name)}, "
+            f"color={avatar.color!r})",
+            f"{inputs}.addAvatar({body})",
+        ))
+    lines.extend((
+        f"{output} = pre.extrudeRigids("
+        f"bodies2D={inputs}, depth={depth!r}, "
+        f"model3D={_model_ref(first.model_name)})",
+    ))
+    for index, avatar in enumerate(avatars):
+        body_ref = f"{output}[{index}]"
+        lines.extend(_emit_contactors(avatar, body_ref=body_ref))
+    lines.extend((
+        f"for _body in {output}:",
+        "    bodies.addAvatar(_body)",
+    ))
+    return lines
 
 
 def _emit_avatar(
@@ -784,6 +1042,17 @@ def _emit_avatar(
             kwargs.append(f"vertices=np.array({av.vertices!r})")
         return f"{target} = pre.rigidOvoidPolygon({', '.join(kwargs)})"
     if t == AvatarType.RIGID_POLYGON:
+        masonry = av.wall_params or {}
+        if masonry.get("masonry_native") and not masonry.get("masonry_extrude"):
+            brick = f"_brick_{ident}"
+            return (
+                f"{brick} = pre.brick2D("
+                f"{masonry['brick_name']!r}, "
+                f"{float(masonry['brick_lx'])!r}, "
+                f"{float(masonry['brick_ly'])!r})\n"
+                f"{target} = {brick}.rigidBrick("
+                f"center={c}, model={mod}, material={mat}, color={color!r})"
+            )
         if av.generation_type == "regular":
             return (
                 f"{target} = pre.rigidPolygon(model={mod}, material={mat}, center={c}, "
@@ -800,6 +1069,18 @@ def _emit_avatar(
             f"vertices=np.array({vertices!r}))"
         )
     if t == AvatarType.RIGID_POLYHEDRON:
+        masonry = av.wall_params or {}
+        if masonry.get("masonry_native") and not masonry.get("masonry_extrude"):
+            brick = f"_brick_{ident}"
+            return (
+                f"{brick} = pre.brick3D("
+                f"{masonry['brick_name']!r}, "
+                f"{float(masonry['brick_lx'])!r}, "
+                f"{float(masonry['lz'])!r}, "
+                f"{float(masonry['brick_ly'])!r})\n"
+                f"{target} = {brick}.rigidBrick("
+                f"center={c}, model={mod}, material={mat}, color={color!r})"
+            )
         if av.generation_type == "regular":
             return (
                 f"{target} = pre.rigidPolyhedron(model={mod}, material={mat}, "
@@ -814,17 +1095,17 @@ def _emit_avatar(
     if t == AvatarType.MESH_DEFORMABLE:
         mp = av.mesh_params or {}
         geom = mp.get("geom")
-        if (
+        source = mp.get("source")
+        if source in ("deformableBrick", "explodedDeformableBrick") or (
             str(geom or "").lower()
             in ("deformablebrick", "deformable_brick", "brick")
-            or mp.get("source") == "deformableBrick"
             or "brick_lx" in mp
         ):
             brick_lx = float(mp.get("brick_lx") or mp.get("lx") or 0.1)
             brick_ly = float(mp.get("brick_ly") or mp.get("ly") or 0.05)
             brick_name = str(mp.get("brick_name", "brique"))
-            apabh = mp.get("apabh") or mp.get("apab_brick") or [0.25, 0.75]
-            apabv = mp.get("apabv") or mp.get("apab_brick") or [0.25, 0.75]
+            apabh = mp.get("apabh", mp.get("apab_brick", [0.25, 0.75]))
+            apabv = mp.get("apabv", mp.get("apab_brick", [0.25, 0.75]))
             kwargs = [
                 f"center={c}",
                 f"material={mat}",
@@ -832,15 +1113,25 @@ def _emit_avatar(
                 f"mesh_type={mp.get('mesh_type', 'Q4')!r}",
                 f"nb_elem_x={int(mp.get('nb_elem_x', mp.get('nx', 2)))!r}",
                 f"nb_elem_y={int(mp.get('nb_elem_y', mp.get('ny', 2)))!r}",
-                f"apabh={apabh!r}",
-                f"apabv={apabv!r}",
             ]
+            if apabh is not None:
+                kwargs.append(f"apabh={apabh!r}")
+            if apabv is not None:
+                kwargs.append(f"apabv={apabv!r}")
             if mp.get("colors") is not None:
                 kwargs.append(f"colors={mp['colors']!r}")
+            if source == "explodedDeformableBrick":
+                kwargs.append(
+                    f"color={mp.get('exploded_color', color)!r}"
+                )
+                target = _exploded_bodies_ref(av)
+                method = "explodedDeformableBrick"
+            else:
+                method = "deformableBrick"
             return (
                 f"_brick_{ident} = pre.brick2D({brick_name!r}, "
                 f"{brick_lx!r}, {brick_ly!r})\n"
-                f"{target} = _brick_{ident}.deformableBrick("
+                f"{target} = _brick_{ident}.{method}("
                 f"{', '.join(kwargs)})"
             )
         if geom == "Rectangle":
@@ -1066,6 +1357,8 @@ def _emit_contactors(av: Avatar, *, body_ref: str | None = None) -> list[str]:
 def _emit_population(
     pop: ParticlePopulation,
     config: GranuloConfig | None = None,
+    *,
+    compact: bool = False,
 ) -> str:
     fn_map = {
         AvatarType.RIGID_DISK: "rigidDisk",
@@ -1103,15 +1396,23 @@ def _emit_population(
         f"# population {pop.population_id!r}  n={len(pop)}  {pop.avatar_type.value!r}",
     ]
 
-    if _uses_deposit_script(config):
+    if _uses_deposit_script(config, compact=compact):
 
         prefix = f"_granulo_{ident}"
         radii_in = f"{prefix}_radii"
         lines.append(_emit_granulo_radii(config, variable=radii_in))
-        deposit_lines, centers_ref, radii_ref = _emit_granulo_deposit(
+        deposit_lines, centers_ref, radii_ref, nb_placed_ref = _emit_granulo_deposit(
             config, radii_in, prefix,
         )
+        lines.append(
+            "# Re-deposited from the granulometry recipe; coordinates may differ "
+            "from the saved scene."
+        )
         lines.extend(deposit_lines)
+        lines.extend((
+            f"if {nb_placed_ref} < len({radii_in}):",
+            "    print('Warning: granulometry changed; some particles were removed.')",
+        ))
     else:
         centers_ref = f"centers_{ident}"
         radii_ref = f"radii_{ident}"
@@ -1122,7 +1423,7 @@ def _emit_population(
 
     lines.extend((
         f"{bodies_ref} = []",
-        f"for _c, _r in zip({centers_ref}, {radii_ref}):",
+        f"for _r, _c in zip({radii_ref}, {centers_ref}):",
         f"    _body = pre.{fn}({radius_arg}, center=_c, model={_model_ref(pop.model_name)}, "
         f"material={_material_ref(pop.material_name)}, color={pop.color!r}{extra})",
         f"    bodies.addAvatar(_body)",
@@ -1193,6 +1494,14 @@ def _pre_body_refs(
     return refs
 
 
+def _body_collection_expr(body_refs: list[str]) -> str:
+    members = [
+        f"*{body_ref}" if _is_avatar_list_ref(body_ref) else body_ref
+        for body_ref in body_refs
+    ]
+    return f"[{', '.join(members)}]"
+
+
 def _emit_group_members(
     project: Project,
     group_name: str,
@@ -1261,6 +1570,10 @@ def _emit_group_members(
             avatar_ref = avatar_refs.get(
                 member_id, f"av_{_ident(member_id)}",
             )
+            if _is_avatar_list_ref(avatar_ref):
+                lines.append(f"{group_ref}.extend({avatar_ref})")
+                index += 1
+                continue
             batch_info = _avatar_batch_info(avatar_ref)
             if batch_info is None:
                 lines.append(f"{group_ref}.append({avatar_ref})")
@@ -1312,7 +1625,9 @@ def _emit_group_members(
 
 
 def _avatar_batch_info(avatar_ref: str) -> tuple[str, int] | None:
-    if not avatar_ref.startswith("_avatar_batch_") or not avatar_ref.endswith("]"):
+    if not avatar_ref.startswith(("_avatar_batch_", "_loop_bodies_")):
+        return None
+    if not avatar_ref.endswith("]"):
         return None
     batch_name, _, index = avatar_ref.rpartition("[")
     try:
@@ -1371,14 +1686,14 @@ def _emit_postpro(
                 raise ValueError(
                     f"Post-processing target {target_value!r} has no bodies."
                 )
-            kwargs.append(f"rigid_set=[{', '.join(refs)}]")
+            kwargs.append(f"rigid_set={_body_collection_expr(refs)}")
         else:
             refs = _pre_body_refs(project, [str(target_value)], avatar_refs)
             if not refs:
                 raise ValueError(
                     f"Post-processing target {target_value!r} has no bodies."
                 )
-            kwargs.append(f"rigid_set=[{', '.join(refs)}]")
+            kwargs.append(f"rigid_set={_body_collection_expr(refs)}")
     else:
         raise ValueError(
             f"Unsupported post-processing target type {cmd.target_type!r}."
@@ -1439,7 +1754,13 @@ def _emit_dof(
         or op.operation_type.startswith("_")
     ):
         raise ValueError("Invalid DOF operation type.")
-    return "\n".join(
-        f"{target}.{op.operation_type}({params})"
-        for target in target_refs
-    )
+    calls = []
+    for target in target_refs:
+        if _is_avatar_list_ref(target):
+            calls.append(
+                f"for _body in {target}:\n"
+                f"    _body.{op.operation_type}({params})"
+            )
+        else:
+            calls.append(f"{target}.{op.operation_type}({params})")
+    return "\n".join(calls)

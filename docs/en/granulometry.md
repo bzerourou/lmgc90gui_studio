@@ -29,6 +29,8 @@ The **Granulo** tab generates a population of particles whose radii lie between 
 - **pylmgc deposit**: check this option if pylmgc90 is available in the environment and you want to use its deposit routines.
 - **Distribution only**: check **Distribution only (radii)** to generate and store radii without producing avatars or a population. In this mode, the pylmgc deposit is disabled.
 
+In compact `pre.py` export mode, a population linked to a granulometry configuration is regenerated with `pre.granulo_*` and `pre.depositIn*` instead of embedding its coordinate and radius arrays. The deposit may therefore produce coordinates that differ from the saved scene; if pylmgc90 removes grains, the script prints a warning. The `.lmgc90` project file still keeps the exact arrays to restore that scene.
+
 ## Generate and check the result
 
 1. Review the count, radii, container, body type and material/model references.

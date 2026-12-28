@@ -29,6 +29,8 @@ L’onglet **Granulo** génère une population de particules dont les rayons son
 - **Dépôt pylmgc** : cochez cette option si pylmgc90 est disponible dans l’environnement et que vous souhaitez utiliser ses routines de dépôt.
 - **Distribution seule** : cochez **Distribution seule (rayons)** pour générer et enregistrer les rayons sans produire d’avatars ni de population. Dans ce mode, le dépôt pylmgc est désactivé.
 
+En mode d’export compact de `pre.py`, une population liée à une configuration granulo est régénérée avec `pre.granulo_*` et `pre.depositIn*`, au lieu d’inclure ses tableaux de coordonnées et de rayons. Le dépôt peut donc produire des coordonnées différentes de la scène enregistrée; si pylmgc90 élimine des grains, le script affiche un avertissement. Le fichier projet `.lmgc90` conserve, lui, les tableaux exacts pour restaurer la scène.
+
 ## Générer et contrôler le résultat
 
 1. Relisez le nombre, les rayons, le conteneur, le type de corps et les références matériau/modèle.

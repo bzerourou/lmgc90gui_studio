@@ -143,7 +143,16 @@ def circle_loop(project: Project) -> None:
 
 def hexagon_packing(project: Project) -> None:
     ensure_rigid_2d(project)
-    project.add(smooth_wall(l=3.0, h=0.1, center=[0.0, -0.15], model="rigid", material="TDURx", color="GRAYx"))
+    floor = project.add(jonc(
+        axe1=1.5, axe2=0.05, center=[0.0, -0.15],
+        model="rigid", material="TDURx", color="GRAYx",
+    ))
+    project.add(DOFOperation(
+        operation_type="imposeDrivenDof",
+        target_type="avatar",
+        target_value=floor.avatar_id,
+        parameters={"component": [1, 2, 3], "dofty": "vlocy", "ct": 0.0},
+    ))
     r, rows, cols = 0.08, 5, 8
     for j in range(rows):
         for i in range(cols):
@@ -208,6 +217,15 @@ def masonry_wall(project: Project) -> None:
                 model_name="rigid",
                 color="REEDx",
                 origin=AvatarOrigin.MANUAL,
+                wall_params={
+                    "masonry": True,
+                    "masonry_native": True,
+                    "brick_name": "std",
+                    "brick_lx": lx,
+                    "brick_ly": ly,
+                    "l": lx,
+                    "h": ly,
+                },
                 vertices=[
                     [cx - lx / 2, cy - ly / 2],
                     [cx + lx / 2, cy - ly / 2],
@@ -990,38 +1008,85 @@ def deformable_impact(project: Project) -> None:
 
 
 def factory_injection(project: Project) -> None:
-    """Conteneur ouvert calé sur dépôt Box2D [0,lx]×[0,ly] + premier batch."""
+    """Open-bottom injection tank with granulo batches revealed during compute."""
     from ..entities import DOFOperation, GranuloConfig
 
     ensure_rigid_2d(project, density=2500.0)
-    zone_lx, zone_ly = 1.5, 1.0
-    floor = project.add(smooth_wall(
-        l=zone_lx + 0.5, h=0.08, center=[zone_lx / 2.0, -0.05],
-        model="rigid", material="TDURx", color="GRAYx"))
-    left = project.add(smooth_wall(
-        l=0.08, h=zone_ly + 0.5, center=[-0.05, zone_ly / 2.0],
-        model="rigid", material="TDURx", color="GRAYx"))
-    right = project.add(smooth_wall(
-        l=0.08, h=zone_ly + 0.5, center=[zone_lx + 0.05, zone_ly / 2.0],
-        model="rigid", material="TDURx", color="GRAYx"))
-    for w in (floor, left, right):
-        project.add(DOFOperation(
-            operation_type="imposeDrivenDof", target_type="avatar",
-            target_value=w.avatar_id,
-            parameters={"component": [1, 2, 3], "dofty": "vlocy", "ct": 0.0},
+    if not any(material.name == "MOUxx" for material in project.materials):
+        project.add(Material(
+            name="MOUxx", material_type=MaterialType.RIGID, density=100.0,
         ))
-    project.granulo.append(GranuloConfig(
-        nb_particles=40, radius_min=0.04, radius_max=0.06,
-        container_type="Box2D", container_params={"lx": zone_lx, "ly": zone_ly},
-        material_name="TDURx", model_name="rigid", avatar_type="rigidDisk",
-        color="BLUEx", seed=7, group_name="factory_batch0", dimension=2,
+
+    widthofbox, heightofbox = 2.0, 1.7
+    outputheight, widthoutput, widthinput = 0.3, 0.25, 0.5
+    radius = 0.05
+    deltax = deltay = 0.12
+
+    floor = project.add(jonc(
+        axe1=widthofbox + widthoutput, axe2=0.01, center=[0.0, 0.0],
+        model="rigid", material="TDURx", color="VERTx",
     ))
-    project.dynamic_vars["factory_injection"] = "{'type':'PERIODIC','nb':200}"
+    project.add(DOFOperation(
+        operation_type="imposeDrivenDof", target_type="avatar",
+        target_value=floor.avatar_id,
+        parameters={"component": [1, 2, 3], "dofty": "vlocy", "ct": 0.0},
+    ))
+
+    project.granulo.append(GranuloConfig(
+        nb_particles=16 * 25, radius_min=radius, radius_max=radius,
+        container_type="Box2D",
+        container_params={
+            "lx": 15 * deltax, "ly": 24 * deltay,
+            "x0": -0.5 * 16 * deltax, "y0": 0.5,
+        },
+        material_name="MOUxx", model_name="rigid", avatar_type="rigidDisk",
+        color="BLUEx", seed=7, group_name="factory_tank", dimension=2,
+        backend="pylmgc",
+    ))
+
+    wave_y = (
+        2.0 * heightofbox + outputheight + radius + deltay
+        + 1.5 * widthinput
+    )
+    wave_specs = (
+        ("right", 5, 4, 20, 500, widthofbox / 2.0 + 1.5 * widthinput),
+        (
+            "left", 4, 3, 12, 400,
+            -(4 * deltax + widthofbox / 2.0 + 1.5 * widthinput),
+        ),
+    )
+    waves = []
+    for side, columns, rows, count, interval, x0 in wave_specs:
+        for index in range(5):
+            group_name = f"factory_{side}_wave_{index + 1}"
+            project.granulo.append(GranuloConfig(
+                nb_particles=count, radius_min=radius, radius_max=radius,
+                container_type="Box2D",
+                container_params={
+                    "lx": columns * 2.6 * radius,
+                    "ly": rows * 2.6 * radius,
+                    "x0": x0,
+                    "y0": wave_y,
+                },
+                material_name="MOUxx", model_name="rigid",
+                avatar_type="rigidDisk", color="BLUEx",
+                seed=100 + index + (100 if side == "left" else 0),
+                group_name=group_name, dimension=2, backend="pylmgc",
+            ))
+            waves.append({
+                "group_name": group_name,
+                "start_step": interval * (index + 1) + 1,
+            })
+
+    project.dynamic_vars["factory_injection"] = {
+        "waves": waves,
+        "tank_group": "factory_tank",
+    }
     project.add(ContactLaw(name="iqsc0", law_type=ContactLawType.IQS_CLB, friction=0.3))
     see_table(
         project,
         cand_body="RBDY2", cand="DISKx", cand_color="BLUEx",
-        ant_body="RBDY2", ant="JONCx", ant_color="GRAYx",
+        ant_body="RBDY2", ant="JONCx", ant_color="VERTx",
         law="iqsc0", alert=0.05,
     )
     see_table(

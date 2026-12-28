@@ -29,6 +29,7 @@ _PANERESSE_PATTERNS = frozenset({
 
 
 def create_masonry_wizard(controller, parent=None):
+    from PyQt6.QtGui import QStandardItem, QStandardItemModel
     from PyQt6.QtWidgets import (
         QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QGroupBox,
         QHBoxLayout, QLabel, QLineEdit, QMessageBox, QRadioButton, QSpinBox,
@@ -45,16 +46,17 @@ def create_masonry_wizard(controller, parent=None):
                 "<p>Flux aligné sur <b>masonery_wizard.py</b> :</p>"
                 "<ol>"
                 "<li>✅Dimension (2D recommandé)</li>"
-                "<li>✅Matériau RIGID</li>"
-                "<li>✅Modèle Rxx2D / Rxx3D</li>"
+                "<li>✅Construction rigide, déformable ou éclatée</li>"
+                "<li>✅Matériau et modèle compatibles avec la brique</li>"
                 "<li>✅Dimensions de brique</li>"
                 "<li>✅Appareil + joint + groupe</li>"
                 "<li>✅Transformations (translate / copies)</li>"
                 "<li>✅Résumé et génération</li>"
                 "</ol>"
                 "<p>Appareils : Standard, Running, Stack, Flemish, <b>Paneresse simple / double</b> (3D).</p>"
-                "<p>Les briques sont des <code>rigidPolygon</code> dans "
-                "<code>lmgc90_core.Project</code> (pas d'injection pylmgc directe).</p>"
+                "<p>Les briques rigides utilisent <code>brick2D/brick3D.rigidBrick</code> "
+                "ou <code>extrudeRigids</code>. Les briques déformables et éclatées "
+                "sont émises par les constructeurs pylmgc90 correspondants.</p>"
             ))
             lay.addStretch()
 
@@ -65,31 +67,85 @@ def create_masonry_wizard(controller, parent=None):
             self.setSubTitle("Choisissez 2D (Rxx2D) ou 3D (Rxx3D / paneresse)")
             lay = QVBoxLayout(self)
             self.dim_2d = QRadioButton("2D (plan)")
-            self.dim_3d = QRadioButton("3D (Rxx3D / RBDY3 — layout XY + profondeur lz)")
+            self.dim_3d = QRadioButton("3D (Rxx3D / RBDY3 — mur XZ, profondeur Y)")
             self.dim_2d.setChecked(True)
+            self._initialized = False
             lay.addWidget(self.dim_2d)
             lay.addWidget(self.dim_3d)
+            self.construction = QComboBox()
+            lay.addWidget(QLabel("Construction des briques :"))
+            lay.addWidget(self.construction)
+            self.mesh_type = QComboBox()
+            self.mesh_type.addItems(["Q4", "Q8", "2T3", "4T3"])
+            self.mesh_type_label = QLabel("Type de maillage (déformable) :")
+            lay.addWidget(self.mesh_type_label)
+            lay.addWidget(self.mesh_type)
             self.hint = QLabel("")
             lay.addWidget(self.hint)
             lay.addStretch()
+            self.dim_2d.toggled.connect(self._update_construction)
+            self.dim_3d.toggled.connect(self._update_construction)
+            self.construction.currentIndexChanged.connect(
+                self._update_mesh_visibility
+            )
+            self._update_construction()
 
         def initializePage(self):
             d = self.wizard().controller.project.dimension
-            (self.dim_3d if d == 3 else self.dim_2d).setChecked(True)
+            if not self._initialized:
+                (self.dim_3d if d == 3 else self.dim_2d).setChecked(True)
+                self._initialized = True
             self.hint.setText(
-                f"Dimension projet : {d}D — layout polygonal dans le plan XY (lz / paneresse en 3D)."
+                f"Dimension projet : {d}D — le mur 3D est placé dans le plan XZ, "
+                "avec la profondeur suivant Y."
             )
 
         def dimension(self) -> int:
             return 2 if self.dim_2d.isChecked() else 3
 
+        def mode(self) -> str:
+            return str(self.construction.currentData())
+
+        def construction_options(self) -> tuple[str, bool]:
+            mode = self.mode()
+            return ("rigid" if mode == "extrude" else mode, mode == "extrude")
+
+        def _update_construction(self, *_args):
+            previous = self.mode() if self.construction.count() else None
+            self.construction.blockSignals(True)
+            self.construction.clear()
+            if self.dimension() == 2:
+                options = (
+                    ("Rigide — brick2D.rigidBrick", "rigid"),
+                    ("Déformable — brick2D.deformableBrick", "deformable"),
+                    ("Déformable éclatée — explodedDeformableBrick", "exploded"),
+                )
+            else:
+                options = (
+                    ("Rigide — brick3D.rigidBrick", "rigid"),
+                    ("Rigide extrudée — extrudeRigids", "extrude"),
+                )
+            for label, value in options:
+                self.construction.addItem(label, value)
+            index = self.construction.findData(previous)
+            self.construction.setCurrentIndex(max(0, index))
+            self.construction.blockSignals(False)
+            self._update_mesh_visibility()
+
+        def _update_mesh_visibility(self, *_args):
+            self.mesh_type.setVisible(
+                self.dimension() == 2
+                and self.mode() in ("deformable", "exploded")
+            )
+            self.mesh_type_label.setVisible(self.mesh_type.isVisible())
+
     class MasonryMaterialPage(QWizardPage):
         def __init__(self):
             super().__init__()
             self.setTitle("2 · Matériau")
-            self.setSubTitle("Matériau RIGID pour les briques")
+            self.setSubTitle("Matériau adapté à la construction choisie")
             lay = QVBoxLayout(self)
-            self.create_mat = QCheckBox("Créer un nouveau matériau RIGID")
+            self.create_mat = QCheckBox("Créer un nouveau matériau")
             self.create_mat.setChecked(True)
             lay.addWidget(self.create_mat)
             self.existing = QComboBox()
@@ -101,35 +157,95 @@ def create_masonry_wizard(controller, parent=None):
             self.density = QDoubleSpinBox()
             self.density.setRange(1, 1e5)
             self.density.setValue(1800.0)
+            self.young = QDoubleSpinBox()
+            self.young.setRange(1.0, 1e15)
+            self.young.setDecimals(2)
+            self.young.setValue(1.0e10)
+            self.poisson = QDoubleSpinBox()
+            self.poisson.setRange(-0.99, 0.499)
+            self.poisson.setDecimals(3)
+            self.poisson.setValue(0.15)
+            self.young_label = QLabel("Module d'Young")
+            self.poisson_label = QLabel("Coefficient de Poisson")
             form.addRow("Nom", self.mat_name)
             form.addRow("Densité", self.density)
+            form.addRow(self.young_label, self.young)
+            form.addRow(self.poisson_label, self.poisson)
             lay.addLayout(form)
+            self._deformable = False
+            self._initialized = False
             self.create_mat.toggled.connect(self._toggle)
             self._toggle(True)
 
         def initializePage(self):
-            mats = [m.name for m in self.wizard().controller.project.materials]
+            deformable = self.wizard().page(
+                MasonryWizard.PAGE_DIMENSION
+            ).mode() in ("deformable", "exploded")
+            self._deformable = deformable
+            wanted_type = MaterialType.ELAS if deformable else MaterialType.RIGID
+            mats = [
+                m.name for m in self.wizard().controller.project.materials
+                if getattr(m.material_type, "value", m.material_type)
+                == wanted_type.value
+            ]
             self.existing.clear()
-            self.existing.addItems(mats or ["(Aucun)"])
+            self.existing.addItems(mats or [f"(Aucun {wanted_type.value})"])
+            if not self._initialized:
+                self.mat_name.setText("stone" if deformable else "brick")
+                self._initialized = True
+            self.young.setVisible(deformable)
+            self.poisson.setVisible(deformable)
+            self.young_label.setVisible(deformable)
+            self.poisson_label.setVisible(deformable)
+            self.create_mat.setText(
+                "Créer un nouveau matériau ELAS"
+                if deformable else "Créer un nouveau matériau RIGID"
+            )
+            self._toggle(self.create_mat.isChecked())
 
         def _toggle(self, on: bool):
             self.mat_name.setEnabled(on)
             self.density.setEnabled(on)
             self.existing.setEnabled(not on)
+            self.young.setEnabled(on and self._deformable)
+            self.poisson.setEnabled(on and self._deformable)
+            self.young_label.setEnabled(on and self._deformable)
+            self.poisson_label.setEnabled(on and self._deformable)
 
         def material_name(self) -> str:
             if self.create_mat.isChecked():
                 return self.mat_name.text().strip()
             return self.existing.currentText().strip()
 
+        def material_type(self) -> MaterialType:
+            return (
+                MaterialType.ELAS
+                if self.wizard().page(MasonryWizard.PAGE_DIMENSION).mode()
+                in ("deformable", "exploded")
+                else MaterialType.RIGID
+            )
+
+        def material_properties(self) -> dict:
+            if self.material_type() == MaterialType.ELAS:
+                return {
+                    "elas": "standard",
+                    "young": self.young.value(),
+                    "nu": self.poisson.value(),
+                    "anisotropy": "isotropic",
+                }
+            return {}
+
     class MasonryModelPage(QWizardPage):
         def __init__(self):
             super().__init__()
             self.setTitle("3 · Modèle")
-            self.setSubTitle("Rxx2D en 2D · Rxx3D en 3D (nom 5 caractères max)")
+            self.setSubTitle(
+                "Rigidité : Rxx2D/Rxx3D · FEM : Q4xxx/Q8xxx/T3xxx"
+            )
             lay = QVBoxLayout(self)
-            self.create_mod = QCheckBox("Créer un nouveau modèle rigide")
+            self.create_mod = QCheckBox("Créer un nouveau modèle")
             self.create_mod.setChecked(True)
+            self._initialized = False
             lay.addWidget(self.create_mod)
             self.existing = QComboBox()
             lay.addWidget(QLabel("Ou modèle existant :"))
@@ -144,17 +260,37 @@ def create_masonry_wizard(controller, parent=None):
             ))
 
         def initializePage(self):
-            dim = self.wizard().page(MasonryWizard.PAGE_DIMENSION).dimension()
-            el = "Rxx2D" if dim == 2 else "Rxx3D"
+            dim_p = self.wizard().page(MasonryWizard.PAGE_DIMENSION)
+            dim = dim_p.dimension()
+            if dim_p.mode() in ("deformable", "exploded"):
+                el = {
+                    "Q4": "Q4xxx", "Q8": "Q8xxx",
+                    "2T3": "T3xxx", "4T3": "T3xxx",
+                }[dim_p.mesh_type.currentText()]
+            else:
+                el = "Rxx2D" if dim == 2 else "Rxx3D"
             mods = [
                 m.name for m in self.wizard().controller.project.models
-                if int(m.dimension) == dim and m.element in ("Rxx2D", "Rxx3D", el)
+                if int(m.dimension) == dim and m.element == el
             ]
             self.existing.clear()
             self.existing.addItems(mods or [f"(Aucun modèle {el})"])
-            if self.create_mod.isChecked():
-                self.mod_name.setText("rigid" if dim == 2 else "rig3D")
+            if self.create_mod.isChecked() and not self._initialized:
+                if el.startswith(("Q", "T")):
+                    self.mod_name.setText("M2D_L")
+                else:
+                    self.mod_name.setText("rigid" if dim == 2 else "rig3D")
+                self._initialized = True
             self.mod_name.setToolTip(f"Élément forcé : {el}")
+
+        def element(self) -> str:
+            dim_p = self.wizard().page(MasonryWizard.PAGE_DIMENSION)
+            if dim_p.mode() in ("deformable", "exploded"):
+                return {
+                    "Q4": "Q4xxx", "Q8": "Q8xxx",
+                    "2T3": "T3xxx", "4T3": "T3xxx",
+                }[dim_p.mesh_type.currentText()]
+            return "Rxx2D" if dim_p.dimension() == 2 else "Rxx3D"
 
         def model_name(self) -> str:
             if self.create_mod.isChecked():
@@ -174,11 +310,28 @@ def create_masonry_wizard(controller, parent=None):
             self.lx.setRange(1e-4, 10); self.lx.setDecimals(4); self.lx.setValue(0.20)
             self.ly.setRange(1e-4, 10); self.ly.setDecimals(4); self.ly.setValue(0.065)
             self.lz.setRange(1e-4, 10); self.lz.setDecimals(4); self.lz.setValue(0.10)
+            self.nb_elem_x = QSpinBox(); self.nb_elem_y = QSpinBox()
+            self.nb_elem_x.setRange(1, 200); self.nb_elem_y.setRange(1, 200)
+            self.nb_elem_x.setValue(4); self.nb_elem_y.setValue(2)
+            self.nb_elem_x_label = QLabel("Éléments en X (déformable)")
+            self.nb_elem_y_label = QLabel("Éléments en Y (déformable)")
             form.addRow("Nom brique", self.brick_name)
             form.addRow("lx (longueur)", self.lx)
             form.addRow("ly (hauteur)", self.ly)
-            form.addRow("lz (profondeur / 3D meta)", self.lz)
+            form.addRow("lz (profondeur 3D)", self.lz)
+            form.addRow(self.nb_elem_x_label, self.nb_elem_x)
+            form.addRow(self.nb_elem_y_label, self.nb_elem_y)
             form.addRow(QLabel("Brique française courante : 0,20 × 0,065 m"))
+
+        def initializePage(self):
+            deformable = self.wizard().page(
+                MasonryWizard.PAGE_DIMENSION
+            ).mode() in ("deformable", "exploded")
+            for widget in (
+                self.nb_elem_x, self.nb_elem_y,
+                self.nb_elem_x_label, self.nb_elem_y_label,
+            ):
+                widget.setVisible(deformable)
 
     class LayoutPage(QWizardPage):
         def __init__(self):
@@ -200,7 +353,10 @@ def create_masonry_wizard(controller, parent=None):
 
             form = QFormLayout()
             self.pattern = QComboBox()
-            self.pattern.addItems(list(_PATTERN_INFO.keys()))
+            self.pattern_model = QStandardItemModel(self.pattern)
+            for pattern in _PATTERN_INFO:
+                self.pattern_model.appendRow(QStandardItem(pattern))
+            self.pattern.setModel(self.pattern_model)
             self.pattern_info = QLabel(_PATTERN_INFO["Standard"])
             self.pattern_info.setWordWrap(True)
             self.pattern_info.setStyleSheet("padding:4px;")
@@ -211,6 +367,8 @@ def create_masonry_wizard(controller, parent=None):
             self.ox = QDoubleSpinBox(); self.oy = QDoubleSpinBox(); self.oz = QDoubleSpinBox()
             for s in (self.ox, self.oy, self.oz):
                 s.setRange(-1e4, 1e4); s.setDecimals(4)
+            self.oy_label = QLabel("Offset Y")
+            self.oz_label = QLabel("Offset Z")
             self.color = QLineEdit("REEDx")
             self.color.setMaxLength(5)
             self.color.setPlaceholderText("5 car. LMGC90")
@@ -219,7 +377,9 @@ def create_masonry_wizard(controller, parent=None):
             self.group_name = QLineEdit("mur_briques")
             self.group_name.setPlaceholderText("nom libre, ex. mur_briques")
             self.fill_ends = QCheckBox("Demi-briques aux extrémités (Standard)")
-            self.add_law = QCheckBox("Ajouter loi IQS_CLB + see-table (POLYG 2D / POLYR 3D)")
+            self.add_law = QCheckBox(
+                "Ajouter IQS_CLB et les tables de visibilité adaptées"
+            )
             self.add_law.setChecked(True)
             self.law_name = QLineEdit("IQSxx")
             self.law_name.setMaxLength(5)
@@ -231,8 +391,8 @@ def create_masonry_wizard(controller, parent=None):
                 ("Colonnes", self.cols),
                 ("Joint (m)", self.joint),
                 ("Offset X", self.ox),
-                ("Offset Y", self.oy),
-                ("Offset Z", self.oz),
+                (self.oy_label, self.oy),
+                (self.oz_label, self.oz),
                 ("Couleur", self.color),
                 ("Nom de groupe", self.group_name),
                 ("Loi", self.law_name),
@@ -245,7 +405,9 @@ def create_masonry_wizard(controller, parent=None):
             lay.addWidget(self.store_group)
             lay.addWidget(self.add_law)
 
-            self.pan_group = QGroupBox("Options paneresse (3D uniquement — pre.paneresse_*)")
+            self.pan_group = QGroupBox(
+                "Options paneresse (3D uniquement)"
+            )
             pan_form = QFormLayout(self.pan_group)
             self.disposition = QComboBox()
             self.disposition.addItems(["paneresse", "boutisse", "chant"])
@@ -284,14 +446,33 @@ def create_masonry_wizard(controller, parent=None):
             self.fill_ends.setEnabled(not is_pan)
 
         def initializePage(self) -> None:
-            # show/hide paneresse if dimension page says 3D
             try:
                 dim = self.wizard().page(MasonryWizard.PAGE_DIMENSION).dimension()
             except Exception:
                 dim = 2
-            # keep paneresse in the list always; validate on generate
             self._project_dim = dim
-            self._on_pattern_changed(self.pattern.currentText())
+            if dim == 3:
+                self.oy_label.setText("Offset hauteur (Z)")
+                self.oz_label.setText("Offset profondeur (Y)")
+            else:
+                self.oy_label.setText("Offset Y")
+                self.oz_label.setText("Offset Z")
+            self._set_patterns_for_dimension(dim)
+
+        def _set_patterns_for_dimension(self, dimension: int) -> None:
+            for index, pattern in enumerate(_PATTERN_INFO):
+                if pattern in _PANERESSE_PATTERNS:
+                    item = self.pattern_model.item(index)
+                    if item is not None:
+                        item.setEnabled(dimension == 3)
+
+            if (
+                dimension == 2
+                and self.pattern.currentText() in _PANERESSE_PATTERNS
+            ):
+                self.pattern.setCurrentText("Standard")
+            else:
+                self._on_pattern_changed(self.pattern.currentText())
 
 
     class TransformPage(QWizardPage):
@@ -345,6 +526,7 @@ def create_masonry_wizard(controller, parent=None):
             tf_p = w.page(MasonryWizard.PAGE_TRANSFORM)
             lines = [
                 f"Dimension UI / projet : {dim_p.dimension()}D",
+                f"Construction : {dim_p.construction.currentText()}",
                 f"Matériau : {mat_p.material_name()}",
                 f"Modèle : {mod_p.model_name()}",
                 f"Brique : {br_p.brick_name.text()}  "
@@ -414,8 +596,13 @@ def create_masonry_wizard(controller, parent=None):
             tf_p = self.page(self.PAGE_TRANSFORM)
             ctrl = self.controller
             dim = dim_p.dimension()
+            mode = dim_p.mode()
+            construction, extrude_3d = dim_p.construction_options()
 
-            mat_name = lmgc5(mat_p.material_name(), "brick")
+            mat_name = lmgc5(
+                mat_p.material_name(),
+                "stone" if mode in ("deformable", "exploded") else "brick",
+            )
             mod_name = lmgc5(mod_p.model_name(), "rigid" if int(dim_p.dimension()) == 2 else "rig3D")
             if not mat_name or mat_name.startswith("("):
                 raise ValidationError("Matériau invalide (nom 5 caractères LMGC90)")
@@ -434,20 +621,19 @@ def create_masonry_wizard(controller, parent=None):
             bond = bond_map.get(pattern_label, "standard")
             dim = int(dim_p.dimension())
 
-            # Align project dimension with wizard choice
             if not ctrl.project.avatars:
                 ctrl.project.dimension = dim
+            elif int(ctrl.project.dimension) != dim:
+                raise ValidationError(
+                    f"Le projet est en {ctrl.project.dimension}D ; "
+                    f"l'assistant est réglé en {dim}D."
+                )
             if bond in ("paneresse_simple", "paneresse_double"):
                 if dim != 3 or int(ctrl.project.dimension) != 3:
                     raise ValidationError(
                         "Paneresse simple / double : 3D uniquement "
                         "(cochez 3D dans l'assistant et un projet 3D)."
                     )
-            elif int(ctrl.project.dimension) != 2 and bond not in (
-                "paneresse_simple", "paneresse_double"
-            ):
-                # classic bonds: pure expand is planar XY (ok on 3D project too)
-                pass
 
             translate = None
             if tf_p.translate.isChecked():
@@ -487,65 +673,112 @@ def create_masonry_wizard(controller, parent=None):
                 translate=translate,
                 copy_offset=copy_offset,
                 n_copies=n_copies,
+                construction=construction,
+                extrude_3d=extrude_3d,
+                mesh_type=dim_p.mesh_type.currentText(),
+                nb_elem_x=br_p.nb_elem_x.value(),
+                nb_elem_y=br_p.nb_elem_y.value(),
             )
 
             with ctrl.batch():
-                if mat_p.create_mat.isChecked() and not any(
-                    m.name == mat_name for m in ctrl.project.materials
+                existing_material = next(
+                    (m for m in ctrl.project.materials if m.name == mat_name),
+                    None,
+                )
+                wanted_material_type = mat_p.material_type()
+                if (
+                    existing_material is not None
+                    and getattr(
+                        existing_material.material_type, "value",
+                        existing_material.material_type,
+                    ) != wanted_material_type.value
                 ):
+                    raise ValidationError(
+                        f"Le matériau {mat_name!r} existe avec un type incompatible."
+                    )
+                if mat_p.create_mat.isChecked() and existing_material is None:
                     ctrl.add_material(Material(
                         name=mat_name,
-                        material_type=MaterialType.RIGID,
+                        material_type=wanted_material_type,
                         density=mat_p.density.value(),
+                        properties=mat_p.material_properties(),
                     ))
                 if mod_p.create_mod.isChecked():
-                    el = "Rxx2D" if dim == 2 else "Rxx3D"
+                    el = mod_p.element()
                     existing = next(
                         (m for m in ctrl.project.models if m.name == mod_name),
                         None,
                     )
                     if existing is None:
+                        options = {}
+                        if el not in ("Rxx2D", "Rxx3D"):
+                            options = {
+                                "external_model": "MatL_",
+                                "kinematic": "small",
+                                "material": "elas_",
+                                "anisotropy": "iso__",
+                                "mass_storage": "lump_",
+                            }
                         ctrl.add_model(Model(
                             name=mod_name,
                             physics="MECAx",
                             element=el,
                             dimension=dim,
+                            options=options,
                         ))
                     elif int(existing.dimension) != dim or existing.element != el:
-                        # name taken by wrong-dimension model → create dim-specific name
-                        alt = "rig3D" if dim == 3 else "rigid"
-                        if not any(m.name == alt for m in ctrl.project.models):
-                            ctrl.add_model(Model(
-                                name=alt,
-                                physics="MECAx",
-                                element=el,
-                                dimension=dim,
-                            ))
-                        mod_name = alt
-                        cfg.model_name = alt
+                        raise ValidationError(
+                            f"Le modèle {mod_name!r} existe avec un élément "
+                            f"incompatible (attendu {el})."
+                        )
 
                 bricks = ctrl.apply_masonry(cfg)
 
                 if lay_p.add_law.isChecked():
                     law_name = lmgc5(lay_p.law_name.text(), "IQSxx")
-                    if not any(l.name == law_name for l in ctrl.project.laws):
+                    existing_law = next(
+                        (law for law in ctrl.project.laws if law.name == law_name),
+                        None,
+                    )
+                    if existing_law is None:
                         ctrl.add_law(pre.tact_behav(
                             name=law_name, law="IQS_CLB", fric=lay_p.fric.value(),
                         ))
-                    color = lmgc5(lay_p.color.text(), "REEDx")
-                    if not any(
-                        r.candidate_color == color and r.antagonist_color == color
-                        for r in ctrl.project.visibility
-                    ):
+                    elif existing_law.law_type_name != "IQS_CLB":
+                        raise ValidationError(
+                            f"La loi {law_name!r} existe avec un type différent d'IQS_CLB."
+                        )
+                    if mode in ("deformable", "exploded"):
+                        contact_pairs = (
+                            ("CLxxx", "HORIx", "ALpxx", "HORIx"),
+                            ("CLxxx", "VERTx", "ALpxx", "VERTx"),
+                        )
+                        contact_body = "MAILx"
+                    else:
+                        color = lmgc5(lay_p.color.text(), "REEDx")
                         body = "RBDY3" if dim == 3 else "RBDY2"
-                        # 2D: POLYG · 3D rigid polyhedron: POLYR (not POLYG)
                         shape = "POLYR" if dim == 3 else "POLYG"
-                        ctrl.add_visibility(pre.see_table(
-                            CorpsCandidat=body, candidat=shape, colorCandidat=color,
-                            CorpsAntagoniste=body, antagoniste=shape,
-                            colorAntagoniste=color,
-                            behav=law_name, alert=0.02,
-                        ))
+                        contact_pairs = ((shape, color, shape, color),)
+                        contact_body = body
+                    for cand_shape, cand_color, ant_shape, ant_color in contact_pairs:
+                        exists = any(
+                            rule.candidate_body == contact_body
+                            and rule.candidate_contactor == cand_shape
+                            and rule.candidate_color == cand_color
+                            and rule.antagonist_body == contact_body
+                            and rule.antagonist_contactor == ant_shape
+                            and rule.antagonist_color == ant_color
+                            and rule.behavior_name == law_name
+                            for rule in ctrl.project.visibility
+                        )
+                        if not exists:
+                            ctrl.add_visibility(pre.see_table(
+                                CorpsCandidat=contact_body,
+                                candidat=cand_shape, colorCandidat=cand_color,
+                                CorpsAntagoniste=contact_body,
+                                antagoniste=ant_shape, colorAntagoniste=ant_color,
+                                behav=law_name, alert=0.02,
+                            ))
 
             ctrl.journal.info(
                 f"MasonryWizard: {bond} {len(bricks)} bricks group={cfg.group_name}"

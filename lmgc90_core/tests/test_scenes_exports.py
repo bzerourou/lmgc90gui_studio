@@ -14,6 +14,74 @@ def test_scene_star_import_exports_every_scene_builder():
     }.issubset(namespace)
 
 
+def test_masonry_examples_export_native_brick_builders():
+    rigid_project = Project(name="masonry_wall", dimension=2)
+    scenes.masonry_wall(rigid_project)
+    rigid_script = rigid_project.to_pre_script()
+
+    assert "pre.brick2D('std', 0.25, 0.12)" in rigid_script
+    assert ".rigidBrick(center=" in rigid_script
+    assert "pre.rigidPolygon(" not in rigid_script
+
+    deformable_project = Project(name="masonry_deformable_wall", dimension=2)
+    scenes.masonry_deformable_wall(deformable_project)
+    deformable_script = deformable_project.to_pre_script()
+
+    assert "pre.brick2D('demi-brique'," in deformable_script
+    assert ".deformableBrick(" in deformable_script
+    assert "colors=['HORIx', 'REDxx', 'HORIx', 'VERTx']" in deformable_script
+    assert "antagoniste='ALpxx', colorAntagoniste='REDxx'" in deformable_script
+
+
+def test_hexagon_packing_has_fixed_jonc_foundation():
+    project = Project(name="hexagon_packing", dimension=2)
+    scenes.hexagon_packing(project)
+
+    floor = next(
+        avatar for avatar in project.avatars
+        if avatar.color == "GRAYx"
+    )
+    assert floor.avatar_type == AvatarType.RIGID_JONC
+    assert floor.axis == {"axe1": 1.5, "axe2": 0.05}
+    floor_dof = next(
+        operation for operation in project.operations
+        if operation.target_value == floor.avatar_id
+    )
+    assert floor_dof.parameters == {
+        "component": [1, 2, 3], "dofty": "vlocy", "ct": 0.0,
+    }
+    assert any(
+        rule.antagonist_contactor == "JONCx"
+        and rule.antagonist_color == floor.color
+        for rule in project.visibility
+    )
+
+
+def test_factory_injection_uses_fixed_single_jonc_and_seeded_wave_populations():
+    project = Project(name="factory_injection", dimension=2)
+    scenes.factory_injection(project)
+
+    assert len(project.avatars) == 1
+    floor = project.avatars[0]
+    assert floor.avatar_type == AvatarType.RIGID_JONC
+    floor_dof = next(
+        operation for operation in project.operations
+        if operation.target_value == floor.avatar_id
+    )
+    assert floor_dof.parameters == {
+        "component": [1, 2, 3], "dofty": "vlocy", "ct": 0.0,
+    }
+    assert len(project.granulo) == 11
+    assert project.granulo[0].group_name == "factory_tank"
+    assert project.granulo[0].nb_particles == 400
+    assert all(config.backend == "pylmgc" for config in project.granulo)
+    assert all(
+        config.container_params.get("x0") is not None
+        for config in project.granulo
+    )
+    assert len(project.dynamic_vars["factory_injection"]["waves"]) == 10
+
+
 def test_deformable_falling_scenes_export_downward_gravity():
     for builder in (scenes.deformable_drop, scenes.deformable_impact):
         project = Project(name=builder.__name__, dimension=2)

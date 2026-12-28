@@ -426,6 +426,18 @@ class NumpyGranulo:
             attempts += batch_count
 
         atype = AvatarType(config.avatar_type)
+        container = (config.container_type or "").lower().replace("_", "")
+        if container in ("box2d", "box", "depositinbox2d"):
+            centers[:placed] += np.asarray([
+                float(config.container_params.get("x0", 0.0)),
+                float(config.container_params.get("y0", 0.0)),
+            ])
+        elif container in ("box3d", "depositinbox3d"):
+            centers[:placed] += np.asarray([
+                float(config.container_params.get("x0", 0.0)),
+                float(config.container_params.get("y0", 0.0)),
+                float(config.container_params.get("z0", 0.0)),
+            ])
         pop = ParticlePopulation.create(
             avatar_type=atype,
             material_name=config.material_name,

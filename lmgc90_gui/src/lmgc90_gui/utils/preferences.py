@@ -60,7 +60,7 @@ class Preferences:
     max_tree_avatars: int = 2000  # soft limit when listing
 
     # --- scripts / viewer ---
-    script_use_loop: bool = True  # compact for-loops in pre.py when possible
+    script_use_loop: bool = True  # compact loops and granulo recipes in pre.py
     auto_refresh_viewer: bool = False
     viewer_show_dof_default: bool = False
     viewer_show_laws_default: bool = False
