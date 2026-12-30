@@ -39,14 +39,14 @@ def create_masonry_wizard(controller, parent=None):
     class MasonryIntroPage(QWizardPage):
         def __init__(self):
             super().__init__()
-            self.setTitle("0 · Introduction")
+            self.setTitle("Assistant pour maçonnerie")
             self.setSubTitle("Génération de murs en briques (rigidPolygon)")
             lay = QVBoxLayout(self)
             lay.addWidget(QLabel(
-                "<p>Flux aligné sur <b>masonery_wizard.py</b> :</p>"
+                "<p>📋 Étapes :</p>"
                 "<ol>"
                 "<li>✅Dimension (2D recommandé)</li>"
-                "<li>✅Construction rigide, déformable ou éclatée</li>"
+                "<li>✅Construction rigide,            3 déformable ou éclatée</li>"
                 "<li>✅Matériau et modèle compatibles avec la brique</li>"
                 "<li>✅Dimensions de brique</li>"
                 "<li>✅Appareil + joint + groupe</li>"

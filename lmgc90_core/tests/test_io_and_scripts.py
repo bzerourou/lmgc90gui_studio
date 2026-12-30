@@ -1,6 +1,7 @@
 from pathlib import Path
 import ast
 
+import numpy as np
 import pytest
 
 from lmgc90_core import (
@@ -420,6 +421,57 @@ def test_pre_script_keeps_edited_loop_avatar_explicit():
     ast.parse(compact)
 
 
+def test_failed_json_replace_keeps_pending_population_sidecar(tmp_path, monkeypatch):
+    from lmgc90_core import Project, pre
+    from lmgc90_core.io import save_project
+    import os
+
+    p = Project(name="sidecar", dimension=2)
+    p.add(pre.material(name="STEEL", materialType="RIGID", density=7800))
+    p.add(pre.model(name="rigid", physics="MECAx", element="Rxx2D", dimension=2))
+    pop = p.deposit(GranuloConfig(
+        nb_particles=4,
+        radius_min=0.05,
+        radius_max=0.05,
+        container_type="Box2D",
+        container_params={"lx": 1.0, "ly": 1.0},
+        material_name="STEEL",
+        model_name="rigid",
+        seed=7,
+        dimension=2,
+    ))
+    path = tmp_path / "sidecar.lmgc90"
+    save_project(p, path)
+    npz = path.with_suffix(".populations.npz")
+    pending = npz.with_name(npz.name + ".pending")
+    real_replace = os.replace
+    failed = False
+
+    def fail_json_replace(source, target):
+        nonlocal failed
+        if Path(target) == path and not failed:
+            failed = True
+            raise OSError("simulated JSON replace failure")
+        return real_replace(source, target)
+
+    monkeypatch.setattr("lmgc90_core.io.os.replace", fail_json_replace)
+    p.add(pre.rigidDisk(
+        r=0.1, center=[0.0, 0.0], model="rigid", material="STEEL",
+    ))
+
+    with pytest.raises(OSError, match="simulated JSON replace failure"):
+        save_project(p, path)
+
+    assert path.is_file()
+    assert npz.is_file()
+    assert pending.is_file()
+    assert pending.stat().st_size > 0
+    with np.load(pending) as data:
+        assert any(
+            key.startswith(f"{pop.population_id}__") for key in data.files
+        )
+
+
 def test_pre_script_compact_granulo_replays_recipe_instead_of_arrays():
     p = Project(name="granulo_compact", dimension=2)
     p.add(pre.material(name="STEEL", materialType="RIGID", density=7800))
@@ -432,9 +484,11 @@ def test_pre_script_compact_granulo_replays_recipe_instead_of_arrays():
         group_name="factory_wave_1",
     )
     population = p.deposit(config)
-    p.dynamic_vars["factory_injection"] = {
-        "waves": [{"group_name": "factory_wave_1", "start_step": 401}],
-    }
+    p.dynamic_vars["factories"] = [{
+        "name": "factory_wave",
+        "population_id": population.population_id,
+        "waves": [{"start_step": 401, "body_start": 0, "body_count": 100}],
+    }]
 
     compact = p.to_pre_script(use_loop=True)
     expanded = p.to_pre_script(use_loop=False)
@@ -444,6 +498,8 @@ def test_pre_script_compact_granulo_replays_recipe_instead_of_arrays():
     assert "pre.depositInBox2D(" in compact
     assert "np.asarray([-1.0, 0.5], dtype=float)" in compact
     assert 'raise RuntimeError("factory population' in compact
+    assert "with open('body_collection.pkl', 'wb')" in compact
+    assert "pickle.dump(body_collection, _factory_file)" in compact
     assert "Warning: granulometry changed; some particles were removed." in compact
     assert "coordinates may differ from the saved scene" in compact
     centers_assignment = f"centers_{population.population_id} = np.array("

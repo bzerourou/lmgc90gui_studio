@@ -32,7 +32,7 @@ from .naming import lmgc5
 from .pipeline import Pipeline, render_sbatch
 from .masonry import MasonryConfig, expand_masonry
 from .population import ParticlePopulation
-from .pre_script import emit_equivalent, emit_pre
+from .pre_script import emit_equivalent, emit_pre, write_factory_body_collection
 from .project import Project
 from .types import (
     AvatarOrigin, AvatarType, ContactLawType, MaterialType, STUDIO_ONLY_KEYS,
@@ -41,7 +41,7 @@ from .types import (
 from .validate import compatible_contactors, is_shape_compatible
 
 
-__version__ = "0.8.3"
+__version__ = "0.8.4"
 
 __all__ = [
     "Project", "pre",
@@ -51,7 +51,7 @@ __all__ = [
     "MaterialType", "AvatarType", "AvatarOrigin", "ContactLawType", "UnitSystem",
     "STUDIO_ONLY_KEYS",
     "CommandHistory", "Pipeline", "render_sbatch",
-    "emit_pre", "emit_chipy", "emit_equivalent",
+    "emit_pre", "emit_chipy", "emit_equivalent", "write_factory_body_collection",
     "CHIPY_DEFAULTS", "ComputeScriptGenerator", "generate_command_script",
     "write_command_script",
     "ValidationError", "UnknownReferenceError", "HistoryError", "LMGC90Error",

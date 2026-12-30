@@ -1,6 +1,6 @@
 # Documentation LMGC90_GUI
 
-Bienvenue dans la documentation officielle de l’interface graphique LMGC90_GUI Studio v0.7.0, une brève introduction.
+Bienvenue dans la documentation officielle de l’interface graphique LMGC90_GUI Studio v0.8.0.
 
 ## Démarrage
 
@@ -28,6 +28,7 @@ Bienvenue dans la documentation officielle de l’interface graphique LMGC90_GUI
 - [Boucles géométriques](loops.md)
 - [Boucles paramétriques ForLoop](for_loop.md)
 - [Granulométrie et populations](granulometry.md)
+- [Assistant Factory d’avatars](factory.md)
 - [Assistant de corps déformable](meshed.md)
 - [Assistant de maçonnerie](masonry.md)
 

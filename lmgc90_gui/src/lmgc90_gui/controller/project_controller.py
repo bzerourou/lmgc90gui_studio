@@ -36,7 +36,9 @@ from lmgc90_engine.errors import PylmgcNotAvailable
 
 from .signals import Signal, make_qobject_base
 from ..utils.app_journal import get_journal
-from ..utils.preferences import Preferences, load_preferences, save_preferences
+from ..utils.preferences import (
+    Preferences, default_recovery_path, load_preferences, save_preferences,
+)
 
 _QObject = make_qobject_base()
 
@@ -196,11 +198,29 @@ class ProjectController(_QObject):
         target = Path(path) if path is not None else self._filepath
         if target is None:
             raise ValidationError("no path given and no previous filepath")
-        out = self._project.save(target)
+        try:
+            out = self._project.save(target)
+        except Exception as exc:
+            try:
+                recovery = self.save_recovery()
+            except Exception as recovery_exc:
+                raise RuntimeError(
+                    f"Project save failed ({exc}); recovery save also failed "
+                    f"({recovery_exc})"
+                ) from exc
+            raise RuntimeError(
+                f"Project save failed ({exc}); current project was saved to "
+                f"recovery: {recovery}"
+            ) from exc
         self._filepath = out
         self._modified = False
         self.state_changed.emit()
         return out
+
+    def save_recovery(self, path: Optional[Union[str, Path]] = None) -> Path:
+        """Save the current project to recovery without changing project state."""
+        target = Path(path) if path is not None else default_recovery_path()
+        return self._project.save(target)
 
     def load_project(self, path: Union[str, Path]) -> Project:
         self._is_loading = True
@@ -212,6 +232,20 @@ class ProjectController(_QObject):
             self._is_loading = False
         self._modified = False
         self._emit(modified=False)
+        self.project_loaded.emit()
+        return self._project
+
+    def load_recovery(self, path: Union[str, Path]) -> Project:
+        """Load recovery as an unsaved project, keeping recovery intact."""
+        self._is_loading = True
+        try:
+            self._project = Project.load(path)
+            self._session = EngineSession(self._project)
+        finally:
+            self._is_loading = False
+        self._filepath = None
+        self._modified = True
+        self._emit(modified=True)
         self.project_loaded.emit()
         return self._project
 
@@ -562,6 +596,18 @@ class ProjectController(_QObject):
         params.update(kw)
         return self._session.emit_chipy_script(path, **params)
 
+    def write_factory_body_collection(
+        self, path: Optional[Union[str, Path]] = None,
+    ) -> Path:
+        from lmgc90_core import write_factory_body_collection
+
+        target = Path(path) if path is not None else (
+            self._work_dir / "body_collection.pkl"
+            if self._work_dir is not None
+            else Path("body_collection.pkl")
+        )
+        return Path(write_factory_body_collection(self._project, target))
+
     def materialize(self, *, force: bool = False):
         """Build live pylmgc objects (needs pylmgc90). Safe for worker thread."""
         try:
@@ -676,6 +722,9 @@ class ProjectController(_QObject):
             cmd_path = out / "command.py"
             self.emit_chipy_script(cmd_path, **params)
             paths["command"] = cmd_path
+            pkl_path = out / "body_collection.pkl"
+            self.write_factory_body_collection(pkl_path)
+            paths["factory_body_collection"] = pkl_path
             if self.prefs.auto_write_datbox and self.pylmgc_available():
                 self.materialize(force=True)
                 paths["datbox"] = self.write_datbox(out / "DATBOX")

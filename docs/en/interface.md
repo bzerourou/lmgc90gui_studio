@@ -26,9 +26,6 @@ The interface is divided into **six main areas**:
 
 The **command palette** is available from the **toolbar** or with the keyboard shortcut `Ctrl+K`.
 
-The window opens maximized. The 3D viewer controls are split across two rows
-to reduce the minimum window width.
-
 ![Command palette](../captures/palette_commandes.png)
 
 
@@ -91,6 +88,7 @@ To keep the same dimension throughout your project, use **Project → Set dimens
 | **Pipeline** | — | Generates an sbatch script for an HPC machine. |
 | **Deformable wizard** | `Ctrl+Shift+D` | Guides creation or import of deformable elements (rectangle, disk, sphere, cylinder meshes or external `.msh` / `.geo` files, etc.). |
 | **Masonry wizard** | `Ctrl+Shift+M` | Specialised in building 2D and 3D brick stacks (`brick2D` / `brick3D`) with various bonds (standard, running bond, single paneresse, double paneresse, etc.). |
+| **Factory wizard** | `Ctrl+Shift+F` | Creates a particle population, hides its bodies initially, then reveals waves at selected steps. |
 | **Dynamic variables** | `Ctrl+V` | Opens a dialog to define reusable variables in numeric fields of the interface (radius, spacing, offset, etc.). It is also an inspection window for LMGC90 objects present in memory. See [Dynamic variables](dynam_variables.md). |
 | **visuAvatars (pylmgc90)** | — | Visualises your model with the native LMGC90 function `visuAvatars`. |
 | **Preferences** | `Ctrl+,` | Opens the application configuration dialog. See section [Preferences](#preferences). |
@@ -208,6 +206,7 @@ tab, use **Onglets → Open tab…** and choose the desired tab.
 | **Contactors** | — | Add/remove contactors on your avatars. |
 | **Deformable** | — | Tab for opening the deformable-element wizard. |
 | **Masonry** | — | Tab for opening the masonry wizard. |
+| **Factories** | — | Tab for creating, listing and deleting avatar factories. |
 | **Compute** | `F5` | Opens the computation tab and runs the configured chipy computation in a separate process. |
 
 > **Keyboard shortcuts:** keys `Ctrl+1` to `Ctrl+9` open the first nine tabs in the list directly.

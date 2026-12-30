@@ -501,7 +501,7 @@ def on_page(canvas, doc):
     canvas.setFillColor(colors.white)
     canvas.setFont('Helvetica', 7.5)
     canvas.drawString(1.5*cm, 0.33*cm,
-                      "LMGC90_GUI Studio — Official documentation v0.8.3")
+                      "LMGC90_GUI Studio — Official documentation v0.8.4")
     canvas.drawRightString(w - 1.5*cm, 0.33*cm, f"Page {doc.page}")
     # top rule
     canvas.setStrokeColor(colors.HexColor('#1A3A5C'))
@@ -518,7 +518,7 @@ def build_cover():
     s.append(SP(0.5))
     s.append(P("Official Documentation", ST['cov_s']))
     s.append(SP(0.3))
-    s.append(P("Version 0.8.3", ST['cov_v']))
+    s.append(P("Version 0.8.4", ST['cov_v']))
     s.append(SP(1.0))
     s.append(P("© 2026 LMGC90_GUI Studio", ST['cov_v']))
     s.append(SP(0.3))
@@ -555,10 +555,11 @@ CHAPTERS = [
     ("13", "Geometric loops", "loops.md"),
     ("14", "Parametric ForLoop", "for_loop.md"),
     ("15", "Granulometry and populations", "granulometry.md"),
-    ("16", "Deformable body wizard", "meshed.md"),
-    ("17", "Masonry wizard", "masonry.md"),
-    ("18", "Scene visualisation", "visualisation.md"),
-    ("19", "Post-processing", "postpro.md"),
+    ("16", "Avatar Factory wizard", "factory.md"),
+    ("17", "Deformable body wizard", "meshed.md"),
+    ("18", "Masonry wizard", "masonry.md"),
+    ("19", "Scene visualisation", "visualisation.md"),
+    ("20", "Post-processing", "postpro.md"),
     ("20", "Prepare and run a computation", "calculs.md"),
     ("21", "Dynamic variables", "dynam_variables.md"),
     ("22", "Particle populations (technical reference)", "particle_population.md"),
@@ -600,7 +601,7 @@ def main():
         str(OUT_PDF), pagesize=A4,
         leftMargin=2*cm, rightMargin=2*cm,
         topMargin=2.4*cm, bottomMargin=1.8*cm,
-        title="LMGC90_GUI Studio — Official documentation v0.8.3",
+        title="LMGC90_GUI Studio — Official documentation v0.8.4",
         author="LMGC90_GUI Studio",
         subject="Documentation technique complète",
     )

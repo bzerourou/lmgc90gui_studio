@@ -429,6 +429,9 @@ def create_compute_tab(parent=None):
                 cmd_path = work / "command.py"
                 self.controller.emit_chipy_script(cmd_path, **params)
                 paths = {"pre": str(pre_path), "command": str(cmd_path)}
+                pkl_path = work / "body_collection.pkl"
+                self.controller.write_factory_body_collection(pkl_path)
+                paths["factory_body_collection"] = str(pkl_path)
                 if self.controller.prefs.auto_write_datbox and self.controller.pylmgc_available():
                     self.controller.materialize(force=True)
                     db = self.controller.write_datbox(work / "DATBOX")

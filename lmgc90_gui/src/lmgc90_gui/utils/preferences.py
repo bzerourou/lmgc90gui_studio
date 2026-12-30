@@ -45,7 +45,7 @@ class Preferences:
     units: str = "SI"  # SI | CGS
 
     # --- autosave (legacy) ---
-    auto_save: bool = False
+    auto_save: bool = True
     auto_save_interval_min: int = 10
     auto_save_on_quit: bool = True
 
@@ -120,6 +120,10 @@ class Preferences:
 
 def default_prefs_path() -> Path:
     return Path.home() / ".lmgc90_gui" / "preferences.json"
+
+
+def default_recovery_path() -> Path:
+    return default_prefs_path().parent / "recovery" / "current.lmgc90"
 
 
 def load_preferences(path: Optional[Path] = None) -> Preferences:

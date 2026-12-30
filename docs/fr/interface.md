@@ -25,8 +25,6 @@ L'interface est divisée en **Six zones principales** :
 
 La **palette des commandes** est accessible dans la barre d'outils ou avec le raccourci clavier `Ctrl+K`.
 
-La fenêtre s'ouvre maximisée. Dans le visualiseur 3D, les commandes sont
-réparties sur deux rangées pour limiter la largeur minimale requise.
 
 ![Palette des commandes](../captures/palette_commandes.png)
 
@@ -89,6 +87,7 @@ Pour conserver la même dimension dans tout le projet, utilisez **Project → Se
 | **Pipeline / SLURM…** | — | Génère un script batch pour une machine HPC. |
 | **Mesh and deformation wizard…** | `Ctrl+Shift+D` | Guide la création ou l'importation d'éléments déformables (maillages rectangles, disques, sphères, cylindres ou fichiers externes `.msh` / `.geo`, etc.). |
 | **Masonry wizard…** | `Ctrl+Shift+M` | Spécialisé dans la création d'empilements de briques 2D et 3D. |
+| **Factory wizard…** | `Ctrl+Shift+F` | Crée une population de particules, masque les corps au départ puis révèle des vagues aux pas choisis. |
 | **Dynamic variables…** | `Ctrl+V` | Ouvre une boîte de dialogue pour définir des variables réutilisables et inspecter les objets LMGC90 en mémoire. Voir [Variables dynamiques](dynam_variables.md). |
 | **visuAvatars (pylmgc90)…** | — | Visualise le modèle avec la fonction native LMGC90 `visuAvatars`, si pylmgc90 est disponible. |
 | **Preferences…** | `Ctrl+,` | Ouvre la configuration de l'application. Voir [Préférences](#préférences). |
@@ -207,6 +206,7 @@ Zone principale de travail. Chaque onglet est dédié à une étape de modélisa
 | **Contactors** | — | Permet d'ajouter/supprimer des contacteurs pour vos avatars. |
 | **Deformable** | — | Assistant pour la création/importation des éléments déformables. |
 | **Masonry** | — | Assistant pour la création et configuration d'éléments de maçonnerie. |
+| **Factories** | — | Onglet pour créer, lister et supprimer des factories d’avatars. |
 | **Compute** | `F5` | Ouvre l'onglet de calcul et lance le calcul configuré dans un processus séparé. |
 
 > **Raccourcis clavier :** les touches `Ctrl+1` à `Ctrl+9` ouvrent directement les neuf premiers onglets de la liste.

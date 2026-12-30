@@ -5,6 +5,7 @@ import ast
 import math
 import numbers
 import operator
+import re
 import types
 from typing import Any
 
@@ -22,6 +23,8 @@ from .eval_context import (
 
 _MAX_POWER_EXPONENT = 1000
 _MAX_POWER_BITS = 100_000
+_GUI_IDENTIFIER_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_LMGC_NAME_RE = re.compile(r"^[A-Za-z0-9_]+$")
 
 
 def _safe_power(base: Any, exponent: Any) -> Any:
@@ -170,6 +173,64 @@ class SafeEvaluator:
 
 def safe_eval(expr: str, context: dict[str, Any] | None = None) -> Any:
     return SafeEvaluator(context).eval_expression(expr)
+
+
+def validate_gui_identifier(
+    text: str,
+    *,
+    field_name: str,
+    max_length: int,
+    allow_digit_start: bool = False,
+) -> str:
+    """Validate a GUI identifier before it reaches project/group/script names."""
+    value = (text or "").strip()
+    if not value:
+        raise ValueError(f"{field_name} is required")
+    if len(value) > max_length:
+        raise ValueError(
+            f"{field_name} must be at most {max_length} characters"
+        )
+    pattern = _LMGC_NAME_RE if allow_digit_start else _GUI_IDENTIFIER_RE
+    if not pattern.fullmatch(value):
+        raise ValueError(
+            f"{field_name} contains invalid characters; use letters, digits "
+            "and underscores"
+        )
+    if allow_digit_start:
+        return value
+    if value[0].isdigit():
+        raise ValueError(f"{field_name} must start with a letter or underscore")
+    return value
+
+
+def validate_literal_dict(text: str, *, field_name: str) -> dict[str, Any]:
+    """Parse a GUI dictionary without executing Python code."""
+    source = (text or "").strip() or "{}"
+    try:
+        value = ast.literal_eval(source)
+    except (SyntaxError, ValueError) as exc:
+        raise ValueError(
+            f"{field_name} must be a Python literal dictionary"
+        ) from exc
+    if not isinstance(value, dict):
+        raise ValueError(f"{field_name} must be a dictionary")
+    return value
+
+
+def validate_safe_expression(
+    text: str,
+    *,
+    field_name: str,
+    context: dict[str, Any] | None = None,
+) -> Any:
+    """Validate/evaluate an expression with the restricted SafeEvaluator."""
+    source = (text or "").strip()
+    if not source:
+        raise ValueError(f"{field_name} is required")
+    try:
+        return safe_eval(source, context)
+    except Exception as exc:
+        raise ValueError(f"{field_name} is invalid: {exc}") from exc
 
 
 def _eval(node: ast.AST, ctx: dict[str, Any]) -> Any:

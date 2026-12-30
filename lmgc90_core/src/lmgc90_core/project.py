@@ -455,6 +455,10 @@ class Project:
     def set_dynamic_var(self, name: str, value: Any) -> None:
         if not name:
             raise ValidationError("dynamic variable name cannot be empty")
+        if not name.isidentifier():
+            raise ValidationError(
+                f"dynamic variable name {name!r} must be a Python identifier"
+            )
         if name in DYNAMIC_VAR_RESERVED_NAMES:
             raise ValidationError(
                 f"dynamic variable name {name!r} is reserved"

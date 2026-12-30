@@ -7,6 +7,7 @@ from PyQt6.QtGui import QCloseEvent
 from PyQt6.QtWidgets import QApplication, QMessageBox
 
 from lmgc90_gui import ProjectController
+from lmgc90_core import GranuloConfig
 from lmgc90_gui.views.main_window import create_main_window
 
 
@@ -75,6 +76,35 @@ def test_autosave_saves_modified_named_project(tmp_path, monkeypatch):
     app.processEvents()
 
 
+def test_autosave_saves_modified_unnamed_project_to_recovery(
+    tmp_path, monkeypatch,
+):
+    app = QApplication.instance() or QApplication([])
+    controller = ProjectController()
+    controller.prefs.auto_save = True
+    controller.new_project("recovery", dimension=2)
+    controller.add(
+        controller.pre().material(name="STEEL", materialType="RIGID", density=7800)
+    )
+    recovery = tmp_path / "recovery" / "current.lmgc90"
+    monkeypatch.setattr(
+        "lmgc90_gui.controller.project_controller.default_recovery_path",
+        lambda: recovery,
+    )
+    controller.save_preferences = lambda: Path(tmp_path / "prefs.json")
+    window = create_main_window(controller)
+
+    window._on_autosave_tick()
+
+    assert recovery.is_file()
+    assert controller.filepath is None
+    assert controller.modified
+    window._confirm_unsaved_changes = lambda: True
+    window.close()
+    window.deleteLater()
+    app.processEvents()
+
+
 def test_loaded_project_warnings_are_shown_and_logged(monkeypatch):
     app = QApplication.instance() or QApplication([])
     controller = ProjectController()
@@ -103,6 +133,58 @@ def test_loaded_project_warnings_are_shown_and_logged(monkeypatch):
     assert "population skipped" in shown[0][2]
     assert len(logged) == 1
     assert "2 warning(s)" in logged[0]
+    window.close()
+    window.deleteLater()
+    app.processEvents()
+
+
+def test_startup_offers_and_restores_recovery_with_population(
+    tmp_path, monkeypatch,
+):
+    app = QApplication.instance() or QApplication([])
+    source = ProjectController()
+    source.new_project("recovery_source", dimension=2)
+    source.add(
+        source.pre().material(name="STEEL", materialType="RIGID", density=7800)
+    )
+    source.add(
+        source.pre().model(
+            name="rigid", physics="MECAx", element="Rxx2D", dimension=2,
+        )
+    )
+    source.deposit(GranuloConfig(
+        nb_particles=4,
+        radius_min=0.05,
+        radius_max=0.05,
+        container_type="Box2D",
+        container_params={"lx": 1.0, "ly": 1.0},
+        material_name="STEEL",
+        model_name="rigid",
+        seed=7,
+        dimension=2,
+    ))
+    recovery = tmp_path / "recovery" / "current.lmgc90"
+    source.save_recovery(recovery)
+    assert recovery.is_file()
+    assert recovery.with_suffix(".populations.npz").is_file()
+
+    monkeypatch.setattr(
+        "lmgc90_gui.utils.preferences.default_recovery_path",
+        lambda: recovery,
+    )
+    monkeypatch.setattr(
+        QMessageBox,
+        "question",
+        lambda *args, **kwargs: QMessageBox.StandardButton.Yes,
+    )
+    controller = ProjectController()
+    window = create_main_window(controller)
+
+    assert len(controller.project.populations) == 1
+    assert controller.filepath is None
+    assert controller.modified
+    assert recovery.is_file()
+    window._confirm_unsaved_changes = lambda: True
     window.close()
     window.deleteLater()
     app.processEvents()

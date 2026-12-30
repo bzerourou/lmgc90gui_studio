@@ -6,6 +6,8 @@ import keyword
 import math
 import numbers
 import ast
+import pickle
+from pathlib import Path
 from dataclasses import dataclass
 from typing import Any
 
@@ -58,33 +60,156 @@ def project_gravity(project: Project) -> list[float] | None:
 
 
 def _factory_population_ids(project: Project) -> set[str]:
-    config = project.dynamic_vars.get("factory_injection")
-    if isinstance(config, str):
+    configs: list[dict[str, Any]] = []
+    old_config = project.dynamic_vars.get("factory_injection")
+    if isinstance(old_config, str):
         try:
-            config = ast.literal_eval(config)
+            old_config = ast.literal_eval(old_config)
         except (SyntaxError, ValueError) as exc:
             raise ValueError("factory_injection metadata must be a mapping") from exc
-    if config is None:
-        return set()
-    if not isinstance(config, dict):
-        raise ValueError("factory_injection metadata must be a mapping")
+    if old_config is not None:
+        if not isinstance(old_config, dict):
+            raise ValueError("factory_injection metadata must be a mapping")
+        configs.append(old_config)
 
-    waves = config.get("waves", [])
-    if not isinstance(waves, (list, tuple)):
-        raise ValueError("factory_injection waves must be a list")
-    group_names = {str(config.get("tank_group") or "")}
-    for wave in waves:
-        if not isinstance(wave, dict):
-            raise ValueError("each factory wave must be a mapping")
-        group_name = str(wave.get("group_name") or "").strip()
-        if not group_name:
-            raise ValueError("each factory wave requires a group_name")
-        group_names.add(group_name)
-    return {
-        population_id
-        for group_name in group_names
-        for population_id in project.population_groups.get(group_name, [])
+    factories = project.dynamic_vars.get("factories")
+    if isinstance(factories, str):
+        try:
+            factories = ast.literal_eval(factories)
+        except (SyntaxError, ValueError) as exc:
+            raise ValueError("factories metadata must be a list") from exc
+    if factories is not None:
+        if isinstance(factories, dict):
+            factories = [factories]
+        if not isinstance(factories, (list, tuple)):
+            raise ValueError("factories metadata must be a list")
+        for factory in factories:
+            if not isinstance(factory, dict):
+                raise ValueError("each factory metadata entry must be a mapping")
+            configs.append(factory)
+
+    population_ids: set[str] = set()
+    for config in configs:
+        population_id = str(config.get("population_id") or "").strip()
+        if population_id:
+            population_ids.add(population_id)
+        group_names = {str(config.get("tank_group") or "").strip()}
+        waves = config.get("waves", [])
+        if not isinstance(waves, (list, tuple)):
+            raise ValueError("factory waves must be a list")
+        for wave in waves:
+            if not isinstance(wave, dict):
+                raise ValueError("each factory wave must be a mapping")
+            group_name = str(wave.get("group_name") or "").strip()
+            if group_name:
+                group_names.add(group_name)
+            population_id = str(wave.get("population_id") or "").strip()
+            if population_id:
+                population_ids.add(population_id)
+        for group_name in group_names:
+            if group_name:
+                population_ids.update(
+                    project.population_groups.get(group_name, [])
+                )
+    return population_ids
+
+
+def _factory_body_collection(project: Project) -> dict[str, dict[str, Any]]:
+    """Build static body-number data for pre.py to pickle."""
+    from .compute_script import project_rigid_body_index_ranges
+
+    body_ranges, _, _ = project_rigid_body_index_ranges(project)
+    body_collection: dict[str, dict[str, Any]] = {
+        "factories": {},
+        "populations": {},
+        "groups": {},
     }
+
+    def body_numbers(population_id: str) -> list[int]:
+        body_range = body_ranges.get(population_id)
+        if body_range is None:
+            return []
+        first, count = body_range
+        return list(range(first, first + count))
+
+    def group_numbers(group_name: str) -> list[int]:
+        numbers: list[int] = []
+        for population_id in project.population_groups.get(group_name, []):
+            numbers.extend(body_numbers(population_id))
+        return numbers
+
+    factories = project.dynamic_vars.get("factories")
+    if isinstance(factories, str):
+        try:
+            factories = ast.literal_eval(factories)
+        except (SyntaxError, ValueError) as exc:
+            raise ValueError("factories metadata must be a list") from exc
+    if isinstance(factories, dict):
+        factories = [factories]
+    if factories is not None:
+        if not isinstance(factories, (list, tuple)):
+            raise ValueError("factories metadata must be a list")
+        for factory in factories:
+            if not isinstance(factory, dict):
+                raise ValueError("each factory metadata entry must be a mapping")
+            name = str(factory.get("name") or "").strip()
+            population_id = str(factory.get("population_id") or "").strip()
+            if name and population_id:
+                numbers = body_numbers(population_id)
+                body_collection["factories"][name] = {
+                    "body_numbers": numbers,
+                }
+                body_collection["populations"][population_id] = numbers
+            waves = factory.get("waves", [])
+            if not isinstance(waves, (list, tuple)):
+                raise ValueError("factory waves must be a list")
+            for wave in waves:
+                if not isinstance(wave, dict):
+                    raise ValueError("each factory wave must be a mapping")
+                group_name = str(wave.get("group_name") or "").strip()
+                if group_name:
+                    body_collection["groups"][group_name] = group_numbers(group_name)
+                wave_population_id = str(
+                    wave.get("population_id") or ""
+                ).strip()
+                if wave_population_id:
+                    body_collection["populations"][wave_population_id] = (
+                        body_numbers(wave_population_id)
+                    )
+
+    old_config = project.dynamic_vars.get("factory_injection")
+    if isinstance(old_config, str):
+        try:
+            old_config = ast.literal_eval(old_config)
+        except (SyntaxError, ValueError) as exc:
+            raise ValueError("factory_injection metadata must be a mapping") from exc
+    if old_config is not None:
+        if not isinstance(old_config, dict):
+            raise ValueError("factory_injection metadata must be a mapping")
+        waves = old_config.get("waves", [])
+        if not isinstance(waves, (list, tuple)):
+            raise ValueError("factory_injection waves must be a list")
+        for wave in waves:
+            if not isinstance(wave, dict):
+                raise ValueError("each factory wave must be a mapping")
+            group_name = str(wave.get("group_name") or "").strip()
+            if group_name:
+                body_collection["groups"][group_name] = group_numbers(group_name)
+
+    return body_collection
+
+
+def write_factory_body_collection(
+    project: Project,
+    path: str | Path,
+) -> Path:
+    """Write body_collection.pkl for command.py without executing pre.py."""
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    body_collection = _factory_body_collection(project)
+    with target.open("wb") as stream:
+        pickle.dump(body_collection, stream)
+    return target
 
 
 def emit_pre(project: Project, *, use_loop: bool = False) -> str:
@@ -324,6 +449,14 @@ def emit_pre(project: Project, *, use_loop: bool = False) -> str:
             L(f"group_refs[{group_name!r}] = []")
             for line in _emit_group_members(project, group_name, avatar_refs):
                 L(line)
+        L()
+
+    factory_body_collection = _factory_body_collection(project)
+    if any(factory_body_collection.values()):
+        L("import pickle")
+        L(f"body_collection = {factory_body_collection!r}")
+        L("with open('body_collection.pkl', 'wb') as _factory_file:")
+        L("    pickle.dump(body_collection, _factory_file)")
         L()
 
     if project.laws:
@@ -781,6 +914,17 @@ def _emit_granulo_deposit(
     if container in ("box2d", "box", "depositinbox2d"):
         origin = [float(params.get("x0", 0.0)), float(params.get("y0", 0.0))]
     elif container in ("box3d", "depositinbox3d"):
+        origin = [
+            float(params.get("x0", 0.0)),
+            float(params.get("y0", 0.0)),
+            float(params.get("z0", 0.0)),
+        ]
+    elif container == "disk2d":
+        origin = [
+            float(params.get("x0", 0.0)),
+            float(params.get("y0", 0.0)),
+        ]
+    elif container in ("cylinder3d", "depositincylinder3d", "cylinder"):
         origin = [
             float(params.get("x0", 0.0)),
             float(params.get("y0", 0.0)),

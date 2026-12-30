@@ -36,6 +36,7 @@ def create_main_window(controller: Optional[ProjectController] = None):
     from .tabs.contactors_tab import create_contactors_tab
     from .tabs.deformable_tab import create_deformable_tab
     from .tabs.masonry_tab import create_masonry_tab
+    from .tabs.factory_tab import create_factory_tab
     from .tabs.compute_tab import create_compute_tab
     from .history_dock import create_history_dock
     from .tree_view import create_tree_view
@@ -53,6 +54,7 @@ def create_main_window(controller: Optional[ProjectController] = None):
             self._setup_autosave_timer()
             self._rebuild_recent_menu()
             self.controller.state_changed.emit()  # initial refresh
+            self._offer_recovery()
 
         def _build_ui(self) -> None:
             self.tabs = QTabWidget()
@@ -76,6 +78,7 @@ def create_main_window(controller: Optional[ProjectController] = None):
             self.contactors_tab = create_contactors_tab()
             self.deformable_tab = create_deformable_tab()
             self.masonry_tab = create_masonry_tab()
+            self.factory_tab = create_factory_tab()
             self.compute_tab = create_compute_tab()
 
             # Registry of all available tabs (id → title, widget, icon)
@@ -96,6 +99,7 @@ def create_main_window(controller: Optional[ProjectController] = None):
                 "contactors": ("Contactors", self.contactors_tab, TAB_ICONS.get("Contactors", "🔗")),
                 "deformable": ("Deformable", self.deformable_tab, TAB_ICONS.get("Deformable", "🧩")),
                 "masonry":    ("Masonry", self.masonry_tab, TAB_ICONS.get("Masonry", "🧱")),
+                "factory":    ("Factories", self.factory_tab, "🏭"),
                 "compute":    ("Compute", self.compute_tab, TAB_ICONS.get("Compute", "⚙️")),
             }
             self._default_tab_ids = [
@@ -126,7 +130,8 @@ def create_main_window(controller: Optional[ProjectController] = None):
                 self.loop_tab, self.for_loop_tab, self.granulo_tab, self.contact_tab,
                 self.visibility_tab, self.dof_tab, self.postpro_tab, self.viewer_tab,
                 self.groups_tab, self.contactors_tab,
-                self.deformable_tab, self.masonry_tab, self.compute_tab, self.tree,
+                self.deformable_tab, self.masonry_tab, self.factory_tab,
+                self.compute_tab, self.tree,
             )
             for tab in self._all_tabs:
                 tab.bind_controller(self.controller)
@@ -201,6 +206,10 @@ def create_main_window(controller: Optional[ProjectController] = None):
             act_mas.setShortcut(QKeySequence("Ctrl+Shift+M"))
             act_mas.triggered.connect(self._on_masonry_wizard)
             tools.addAction(act_mas)
+            act_fac = QAction("🏭 &Factory wizard…", self)
+            act_fac.setShortcut(QKeySequence("Ctrl+Shift+F"))
+            act_fac.triggered.connect(self._on_factory_wizard)
+            tools.addAction(act_fac)
             tools.addSeparator()
             act_dyn = QAction(f"{MENU_ICONS['dynvars']} &Dynamic variables…", self)
             act_dyn.setShortcut(QKeySequence("Ctrl+V"))
@@ -248,6 +257,7 @@ def create_main_window(controller: Optional[ProjectController] = None):
                 ("contactors", "🔗 Contactors"),
                 ("deformable", "🧩 Deformable"),
                 ("masonry", "🧱 Masonry"),
+                ("factory", "🏭 Factories"),
             ]
             for n, (tid, label) in enumerate(tab_menu_items, 1):
                 act = QAction(label, self)
@@ -342,6 +352,32 @@ def create_main_window(controller: Optional[ProjectController] = None):
                 "Project loaded with warnings",
                 "Some project data could not be restored:\n\n" + message,
             )
+
+        def _offer_recovery(self) -> None:
+            from pathlib import Path as _P
+            from ..utils.preferences import default_recovery_path
+
+            recovery = _P(default_recovery_path())
+            if not recovery.is_file():
+                return
+            answer = QMessageBox.question(
+                self,
+                "Recovery project found",
+                "A recovery project was found.\n\n"
+                "Restore the last recovered project?",
+            )
+            if answer != QMessageBox.StandardButton.Yes:
+                return
+            if self.controller.modified and not self._confirm_unsaved_changes():
+                return
+            try:
+                self.controller.load_recovery(recovery)
+                self.statusBar().showMessage(
+                    f"Recovery restored → {recovery}", 5000,
+                )
+            except Exception as exc:
+                self.controller.journal.exception("Recovery restore failed", exc)
+                QMessageBox.critical(self, "Recovery restore", str(exc))
 
         def _on_new(self) -> None:
             from PyQt6.QtWidgets import QInputDialog
@@ -515,6 +551,10 @@ def create_main_window(controller: Optional[ProjectController] = None):
         def _on_masonry_wizard(self) -> None:
             from ..dialogs.masonry_wizard import create_masonry_wizard
             create_masonry_wizard(self.controller, self).exec()
+
+        def _on_factory_wizard(self) -> None:
+            from ..dialogs.factory_wizard import create_factory_wizard
+            create_factory_wizard(self.controller, self).exec()
 
         def _on_visu_avatars(self) -> None:
             try:
@@ -805,12 +845,20 @@ def create_main_window(controller: Optional[ProjectController] = None):
 
         def _on_autosave_tick(self) -> None:
             path = self.controller.filepath
-            if path is None or not self.controller.modified:
+            if not self.controller.modified:
                 return
             try:
-                self.controller.save_project(path)
-                self._remember_recent(path)
-                self.statusBar().showMessage(f"Auto-save → {path}", 3000)
+                if path is None:
+                    recovery = self.controller.save_recovery()
+                    self.statusBar().showMessage(
+                        f"Recovery auto-save → {recovery}", 3000,
+                    )
+                else:
+                    self.controller.save_project(path)
+                    self._remember_recent(path)
+                    self.statusBar().showMessage(
+                        f"Auto-save → {path}", 3000,
+                    )
             except Exception as exc:
                 self.controller.journal.exception("Auto-save failed", exc)
                 self.statusBar().showMessage(f"Auto-save failed: {exc}", 7000)

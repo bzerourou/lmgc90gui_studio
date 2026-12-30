@@ -31,6 +31,57 @@ def test_resolve_chain_and_avatar_access():
     assert safe_eval("avatars_by_color('BLUEx')[0].radius", ctx) == 0.1
 
 
+def test_dynamic_vars_roundtrip_preserves_exact_types(tmp_path):
+    import numpy as np
+
+    project = Project(name="typed_dynamic_vars", dimension=2)
+    project.dynamic_vars = {
+        "tuple_value": (1, 2.5),
+        "complex_value": 1 + 2j,
+        "bytes_value": b"\x00\xff",
+        "set_value": {"a", "b"},
+        "array_value": np.array([[1, 2], [3, 4]], dtype=np.int16),
+        "factory_metadata": {
+            "waves": [{"start_step": 1, "body_start": 0, "body_count": 10}],
+        },
+    }
+    object_array = np.empty((2,), dtype=object)
+    object_array[:] = ["text", (1, 2)]
+    project.dynamic_vars["object_array_value"] = object_array
+    path = tmp_path / "typed_dynamic_vars.lmgc90"
+    project.save(path)
+    loaded = Project.load(path)
+
+    assert loaded.dynamic_vars["tuple_value"] == (1, 2.5)
+    assert loaded.dynamic_vars["complex_value"] == 1 + 2j
+    assert loaded.dynamic_vars["bytes_value"] == b"\x00\xff"
+    assert loaded.dynamic_vars["set_value"] == {"a", "b"}
+    np.testing.assert_array_equal(
+        loaded.dynamic_vars["array_value"],
+        np.array([[1, 2], [3, 4]], dtype=np.int16),
+    )
+    loaded_object_array = loaded.dynamic_vars["object_array_value"]
+    assert loaded_object_array.dtype.hasobject
+    assert loaded_object_array[0] == "text"
+    assert loaded_object_array[1] == (1, 2)
+    assert loaded.dynamic_vars["factory_metadata"] == {
+        "waves": [{"start_step": 1, "body_start": 0, "body_count": 10}],
+    }
+
+
+def test_dynamic_var_history_roundtrip_restores_previous_typed_value(tmp_path):
+    project = Project(name="typed_dynamic_history", dimension=2)
+    project.set_dynamic_var("x", "old")
+    project.set_dynamic_var("x", (1, 2.5))
+    path = tmp_path / "typed_dynamic_history.lmgc90"
+    project.save(path)
+    loaded = Project.load(path)
+
+    assert loaded.dynamic_vars["x"] == (1, 2.5)
+    loaded.undo()
+    assert loaded.dynamic_vars["x"] == "old"
+
+
 def test_tab_numeric_fields_evaluate_dynamic_variables():
     ctrl = ProjectController()
     ctrl.new_project("numeric-expressions", 2)

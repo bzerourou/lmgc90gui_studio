@@ -16,6 +16,7 @@ from lmgc90_core.entities import GranuloConfig
 from lmgc90_core.population import ParticlePopulation
 from lmgc90_core.numpy_compat import patch_numpy_cross
 from lmgc90_core.pre_script import emit_pre
+from lmgc90_core.pre_script import write_factory_body_collection
 from lmgc90_core.project import Project
 from lmgc90_core.types import AvatarType
 
@@ -209,6 +210,9 @@ class EngineSession:
             out / "command.py", dt=dt, nb_steps=nb_steps, **chipy_params,
         )
         paths["command"] = out / "command.py"
+        paths["factory_body_collection"] = write_factory_body_collection(
+            self.project, out / "body_collection.pkl",
+        )
         if try_datbox:
             try:
                 paths["datbox"] = self.write_datbox(out / "DATBOX")

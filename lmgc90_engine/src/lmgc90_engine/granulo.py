@@ -54,6 +54,17 @@ def deposit_population(
             float(config.container_params.get("y0", 0.0)),
             float(config.container_params.get("z0", 0.0)),
         ])
+    elif container == "disk2d":
+        centers_a = centers_a + np.asarray([
+            float(config.container_params.get("x0", 0.0)),
+            float(config.container_params.get("y0", 0.0)),
+        ])
+    elif container in ("cylinder3d", "depositincylinder3d", "cylinder"):
+        centers_a = centers_a + np.asarray([
+            float(config.container_params.get("x0", 0.0)),
+            float(config.container_params.get("y0", 0.0)),
+            float(config.container_params.get("z0", 0.0)),
+        ])
     atype = avatar_type or AvatarType(config.avatar_type)
     pop = ParticlePopulation.create(
         avatar_type=atype,

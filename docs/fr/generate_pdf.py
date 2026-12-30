@@ -501,7 +501,7 @@ def on_page(canvas, doc):
     canvas.setFillColor(colors.white)
     canvas.setFont('Helvetica', 7.5)
     canvas.drawString(1.5*cm, 0.33*cm,
-                      "LMGC90_GUI Studio — Documentation officielle v0.8.3")
+                      "LMGC90_GUI Studio — Documentation officielle v0.8.4")
     canvas.drawRightString(w - 1.5*cm, 0.33*cm, f"Page {doc.page}")
     # top rule
     canvas.setStrokeColor(colors.HexColor('#1A3A5C'))
@@ -518,7 +518,7 @@ def build_cover():
     s.append(SP(0.5))
     s.append(P("Documentation Officielle", ST['cov_s']))
     s.append(SP(0.3))
-    s.append(P("Version 0.8.3", ST['cov_v']))
+    s.append(P("Version 0.8.4", ST['cov_v']))
     s.append(SP(1.0))
     s.append(P("© 2026 LMGC90_GUI Studio", ST['cov_v']))
     s.append(SP(0.3))
@@ -555,10 +555,11 @@ CHAPTERS = [
     ("13", "Boucles géométriques", "loops.md"),
     ("14", "Boucle paramétrique ForLoop", "for_loop.md"),
     ("15", "Granulométrie et populations", "granulometry.md"),
-    ("16", "Assistant de corps déformable", "meshed.md"),
-    ("17", "Assistant de maçonnerie", "masonry.md"),
-    ("18", "Visualisation de la scène", "visualisation.md"),
-    ("19", "Post-traitement", "postpro.md"),
+    ("16", "Assistant Factory d’avatars", "factory.md"),
+    ("17", "Assistant de corps déformable", "meshed.md"),
+    ("18", "Assistant de maçonnerie", "masonry.md"),
+    ("19", "Visualisation de la scène", "visualisation.md"),
+    ("20", "Post-traitement", "postpro.md"),
     ("20", "Préparer et lancer un calcul", "calculs.md"),
     ("21", "Variables dynamiques", "dynam_variables.md"),
     ("22", "Populations de particules (référence technique)", "particle_population.md"),
@@ -600,7 +601,7 @@ def main():
         str(OUT_PDF), pagesize=A4,
         leftMargin=2*cm, rightMargin=2*cm,
         topMargin=2.4*cm, bottomMargin=1.8*cm,
-        title="LMGC90_GUI Studio — Documentation Officielle v0.8.3",
+        title="LMGC90_GUI Studio — Documentation Officielle v0.8.4",
         author="LMGC90_GUI Studio",
         subject="Documentation technique complète",
     )

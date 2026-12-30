@@ -438,6 +438,17 @@ class NumpyGranulo:
                 float(config.container_params.get("y0", 0.0)),
                 float(config.container_params.get("z0", 0.0)),
             ])
+        elif container == "disk2d":
+            centers[:placed] += np.asarray([
+                float(config.container_params.get("x0", 0.0)),
+                float(config.container_params.get("y0", 0.0)),
+            ])
+        elif container in ("cylinder3d", "depositincylinder3d", "cylinder"):
+            centers[:placed] += np.asarray([
+                float(config.container_params.get("x0", 0.0)),
+                float(config.container_params.get("y0", 0.0)),
+                float(config.container_params.get("z0", 0.0)),
+            ])
         pop = ParticlePopulation.create(
             avatar_type=atype,
             material_name=config.material_name,

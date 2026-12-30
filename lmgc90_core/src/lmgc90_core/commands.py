@@ -15,6 +15,10 @@ from .entities import (
     Model, PostProCommand, VisibilityRule,
 )
 from .errors import HistoryError
+from .dynamic_vars import (
+    dynamic_var_value_from_json,
+    dynamic_var_value_to_json,
+)
 from .population import ParticlePopulation
 from .types import material_type_name
 
@@ -804,9 +808,9 @@ class SetDynamicVar:
     def to_journal(self) -> dict[str, Any]:
         return {"op": "set_dynamic_var", "payload": {
             "name": self.name,
-            "value": self.value,
+            "value": dynamic_var_value_to_json(self.value),
             "remove": self.remove,
-            "previous_value": self.previous_value,
+            "previous_value": dynamic_var_value_to_json(self.previous_value),
             "had_previous": self.had_previous,
             "captured": self._captured,
         }}
@@ -1491,9 +1495,11 @@ def command_from_journal(
     if op == "set_dynamic_var":
         return SetDynamicVar(
             name=str(payload["name"]),
-            value=payload.get("value"),
+            value=dynamic_var_value_from_json(payload.get("value")),
             remove=bool(payload.get("remove", False)),
-            previous_value=payload.get("previous_value"),
+            previous_value=dynamic_var_value_from_json(
+                payload.get("previous_value")
+            ),
             had_previous=bool(payload.get("had_previous", False)),
             _captured=bool(payload.get("captured", False)),
         )

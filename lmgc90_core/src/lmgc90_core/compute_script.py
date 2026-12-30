@@ -193,61 +193,55 @@ def project_rigid_body_index_ranges(
     return body_ranges, non_rigid_members, mesh_count_errors
 
 
-def _factory_body_schedule(project: Project) -> dict[int, list[int]]:
-    config = (project.dynamic_vars or {}).get("factory_injection")
-    if isinstance(config, str):
+def _factory_metadata(project: Project) -> list[dict[str, Any]]:
+    """Return normalized factory metadata for command.py pickle scheduling."""
+    metadata: list[dict[str, Any]] = []
+    factories = (project.dynamic_vars or {}).get("factories")
+    if isinstance(factories, str):
         try:
-            config = ast.literal_eval(config)
+            factories = ast.literal_eval(factories)
+        except (SyntaxError, ValueError) as exc:
+            raise ValueError("factories metadata must be a list") from exc
+    if isinstance(factories, dict):
+        factories = [factories]
+    if factories is not None:
+        if not isinstance(factories, (list, tuple)):
+            raise ValueError("factories metadata must be a list")
+        for factory in factories:
+            if not isinstance(factory, dict):
+                raise ValueError("each factory metadata entry must be a mapping")
+            name = str(factory.get("name") or "").strip()
+            if not name:
+                raise ValueError("each factory requires a name")
+            waves = factory.get("waves", [])
+            if not isinstance(waves, (list, tuple)):
+                raise ValueError("factory waves must be a list")
+            metadata.append({
+                "name": name,
+                "enabled": factory.get("enabled", True) is not False,
+                "population_id": str(factory.get("population_id") or "").strip(),
+                "waves": [dict(wave) for wave in waves if isinstance(wave, dict)],
+            })
+
+    old_config = (project.dynamic_vars or {}).get("factory_injection")
+    if isinstance(old_config, str):
+        try:
+            old_config = ast.literal_eval(old_config)
         except (SyntaxError, ValueError) as exc:
             raise ValueError("factory_injection metadata must be a mapping") from exc
-    if config is None:
-        return {}
-    if not isinstance(config, dict):
-        raise ValueError("factory_injection metadata must be a mapping")
-
-    waves = config.get("waves", [])
-    if not isinstance(waves, (list, tuple)):
-        raise ValueError("factory_injection waves must be a list")
-    if not waves:
-        return {}
-
-    body_ranges, _, _ = project_rigid_body_index_ranges(project)
-    population_groups = project.population_groups or {}
-    schedule: dict[int, list[int]] = {}
-    for wave in waves:
-        if not isinstance(wave, dict):
-            raise ValueError("each factory wave must be a mapping")
-        group_name = str(wave.get("group_name") or "").strip()
-        if not group_name:
-            raise ValueError("each factory wave requires a group_name")
-        raw_step = wave.get("start_step")
-        if isinstance(raw_step, bool):
-            raise ValueError("factory wave start_step must be a positive integer")
-        try:
-            step = int(raw_step)
-        except (TypeError, ValueError) as exc:
-            raise ValueError(
-                "factory wave start_step must be a positive integer"
-            ) from exc
-        if step < 1 or step != raw_step:
-            raise ValueError("factory wave start_step must be a positive integer")
-
-        population_ids = population_groups.get(group_name, [])
-        if not population_ids:
-            raise ValueError(
-                f"factory wave group {group_name!r} has no particle populations"
-            )
-        body_numbers = schedule.setdefault(step, [])
-        for population_id in population_ids:
-            body_range = body_ranges.get(population_id)
-            if body_range is None:
-                raise ValueError(
-                    f"factory wave population {population_id!r} has no rigid-body range"
-                )
-            first, count = body_range
-            body_numbers.extend(range(first, first + count))
-
-    return schedule
+    if old_config is not None:
+        if not isinstance(old_config, dict):
+            raise ValueError("factory_injection metadata must be a mapping")
+        waves = old_config.get("waves", [])
+        if not isinstance(waves, (list, tuple)):
+            raise ValueError("factory_injection waves must be a list")
+        metadata.append({
+            "name": "factory_injection",
+            "enabled": True,
+            "population_id": "",
+            "waves": [dict(wave) for wave in waves if isinstance(wave, dict)],
+        })
+    return metadata
 
 
 class _JournalLike(Protocol):
@@ -411,13 +405,8 @@ class ComputeScriptGenerator:
         self._unresolved_group_refs = {}
 
         # ── Particle factory waves ────────────────────────────────────────────
-        _factory_schedule_data = _factory_body_schedule(self.project)
-        _factory_active = bool(_factory_schedule_data)
-        _factory_body_numbers = sorted({
-            body_number
-            for body_numbers in _factory_schedule_data.values()
-            for body_number in body_numbers
-        })
+        _factory_metadata_data = _factory_metadata(self.project)
+        _factory_active = bool(_factory_metadata_data)
 
 
         dim        = int(getattr(self.project, "dimension", 2) or 2)
@@ -928,9 +917,43 @@ class ComputeScriptGenerator:
 
         # ── 6c. Particle factory waves ────────────────────────────────────────
         if _factory_active:
-            w('# --- Particle factory wave schedule ---\n')
-            w(f"_factory_schedule = {_factory_schedule_data!r}\n")
-            w(f"_factory_body_numbers = {_factory_body_numbers!r}\n")
+            w('# --- Particle factory wave schedule from body_collection.pkl ---\n')
+            w("import pickle\n")
+            w("with open('body_collection.pkl', 'rb') as _factory_file:\n")
+            w("    body_collection = pickle.load(_factory_file)\n")
+            w(f"_factory_metadata = {_factory_metadata_data!r}\n")
+            w("_factory_schedule = {}\n")
+            w("_factory_body_numbers = []\n")
+            w("for _factory in _factory_metadata:\n")
+            w("    if not _factory.get('enabled', True):\n")
+            w("        continue\n")
+            w("    _factory_name = _factory['name']\n")
+            w("    _factory_population_id = _factory.get('population_id', '')\n")
+            w("    _factory_nums = body_collection.get('factories', {}).get(\n")
+            w("        _factory_name, {}).get('body_numbers', [])\n")
+            w("    if not _factory_nums and _factory_population_id:\n")
+            w("        _factory_nums = body_collection.get('populations', {}).get(\n")
+            w("            _factory_population_id, [])\n")
+            w("    for _wave in _factory.get('waves', []):\n")
+            w("        _group_name = str(_wave.get('group_name') or '').strip()\n")
+            w("        if _group_name:\n")
+            w("            _wave_nums = body_collection.get('groups', {}).get(\n")
+            w("                _group_name, [])\n")
+            w("        else:\n")
+            w("            _wave_population_id = str(\n")
+            w("                _wave.get('population_id') or '').strip()\n")
+            w("            if _wave_population_id:\n")
+            w("                _wave_nums = body_collection.get('populations', {}).get(\n")
+            w("                    _wave_population_id, [])\n")
+            w("            else:\n")
+            w("                _wave_nums = _factory_nums\n")
+            w("            _body_start = int(_wave.get('body_start', 0))\n")
+            w("            _body_count = int(_wave.get('body_count', len(_wave_nums)))\n")
+            w("            _wave_nums = _wave_nums[_body_start:_body_start + _body_count]\n")
+            w("        _step = int(_wave['start_step'])\n")
+            w("        _factory_schedule.setdefault(_step, []).extend(_wave_nums)\n")
+            w("        _factory_body_numbers.extend(_wave_nums)\n")
+            w("_factory_body_numbers = sorted(set(_factory_body_numbers))\n")
             w("for _bnum in _factory_body_numbers:\n")
             w(f"    chipy.{_rbdy_prefix}_SetInvisible(_bnum)\n")
             w("_factory_step = 0\n")

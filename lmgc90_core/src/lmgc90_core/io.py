@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import hashlib
 import os
+import shutil
 from pathlib import Path
 import tempfile
 from typing import Any
@@ -16,6 +17,7 @@ from .entities import (
     Avatar, ContactLaw, DOFOperation, ForLoop, GranuloConfig, Loop, Material,
     Model, PostProCommand, VisibilityRule, jsonable,
 )
+from .dynamic_vars import dynamic_vars_from_json, dynamic_vars_to_json
 from .errors import ValidationError
 from .commands import AddPopulation, RemoveForLoop, RemovePopulation
 from .population import ParticlePopulation
@@ -98,7 +100,7 @@ def project_to_dict(project: Project) -> dict[str, Any]:
         "for_loops": [fl.to_dict() for fl in project.for_loops],
         "granulo_generations": [g.to_dict() for g in project.granulo],
         "history": project.history.to_dict(),
-        "dynamic_vars": jsonable(project.dynamic_vars),
+        "dynamic_vars": dynamic_vars_to_json(project.dynamic_vars),
     })
 
 
@@ -107,6 +109,9 @@ def save_project(project: Project, filepath: Path) -> Path:
     filepath.parent.mkdir(parents=True, exist_ok=True)
     data = project_to_dict(project)
     npz = sidecar_path_for(filepath)
+    json_backup = filepath.with_name(filepath.name + ".bak")
+    sidecar_backup = npz.with_name(npz.name + ".bak")
+    pending_sidecar = npz.with_name(npz.name + ".pending")
     populations = {pop.population_id: pop for pop in project.populations}
     for command in (*project.history._undo, *project.history._redo):
         if isinstance(command, AddPopulation):
@@ -129,10 +134,20 @@ def save_project(project: Project, filepath: Path) -> Path:
             }
             for population_id, population in populations.items()
         }
+    if filepath.exists():
+        shutil.copy2(filepath, json_backup)
+    else:
+        json_backup.unlink(missing_ok=True)
+    if npz.exists():
+        shutil.copy2(npz, sidecar_backup)
+    else:
+        sidecar_backup.unlink(missing_ok=True)
+    pending_sidecar.unlink(missing_ok=True)
     fd, temp_name = tempfile.mkstemp(
         prefix=f".{filepath.name}.", suffix=".tmp", dir=filepath.parent,
     )
     temp_path = Path(temp_name)
+    json_replaced = False
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as stream:
             json.dump(data, stream, indent=2, ensure_ascii=False)
@@ -140,7 +155,19 @@ def save_project(project: Project, filepath: Path) -> Path:
             os.fsync(stream.fileno())
         if populations:
             save_populations_sidecar(list(populations.values()), npz)
+            shutil.copy2(npz, pending_sidecar)
+        else:
+            save_populations_sidecar([], npz)
         os.replace(temp_path, filepath)
+        json_replaced = True
+        pending_sidecar.unlink(missing_ok=True)
+    except Exception:
+        if not json_replaced:
+            if sidecar_backup.exists():
+                os.replace(sidecar_backup, npz)
+            else:
+                npz.unlink(missing_ok=True)
+        raise
     finally:
         temp_path.unlink(missing_ok=True)
     if not populations and npz.exists():
@@ -375,7 +402,7 @@ def load_project(filepath: Path) -> Project:
     for raw in data.get("granulo_generations") or []:
         record_off.granulo.append(GranuloConfig.from_dict(raw))
     _restore_legacy_granulo(record_off, data, warnings)
-    record_off.dynamic_vars = dict(data.get("dynamic_vars") or {})
+    record_off.dynamic_vars = dynamic_vars_from_json(data.get("dynamic_vars"))
     # Restore undo/redo stacks (commands already reflected in loaded state)
     hist = data.get("history")
     if hist:

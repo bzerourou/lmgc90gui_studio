@@ -1,6 +1,6 @@
 # LMGC90_GUI Documentation
 
-Welcome to the official documentation of the LMGC90_GUI Studio v0.7.0 graphical interface. This is a brief introduction.
+Welcome to the official documentation of the LMGC90_GUI Studio v0.8.0 graphical interface.
 
 ## Getting started
 
@@ -28,6 +28,7 @@ Welcome to the official documentation of the LMGC90_GUI Studio v0.7.0 graphical 
 - [Geometric loops](loops.md)
 - [Parametric ForLoop](for_loop.md)
 - [Granulometry and populations](granulometry.md)
+- [Avatar Factory wizard](factory.md)
 - [Deformable body wizard](meshed.md)
 - [Masonry wizard](masonry.md)
 

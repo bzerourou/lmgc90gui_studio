@@ -1049,9 +1049,9 @@ def factory_injection(project: Project) -> None:
         + 1.5 * widthinput
     )
     wave_specs = (
-        ("right", 5, 4, 20, 500, widthofbox / 2.0 + 1.5 * widthinput),
+        ("right", 5, 4, 40, 500, widthofbox / 2.0 + 1.5 * widthinput),
         (
-            "left", 4, 3, 12, 400,
+            "left", 5, 4, 40, 400,
             -(4 * deltax + widthofbox / 2.0 + 1.5 * widthinput),
         ),
     )

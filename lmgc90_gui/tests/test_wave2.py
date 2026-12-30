@@ -5,6 +5,8 @@ import inspect
 import sys
 from pathlib import Path
 
+import pytest
+
 from lmgc90_core import pre
 from lmgc90_gui import ProjectController
 from lmgc90_gui.utils.app_journal import AppJournal, get_journal
@@ -28,6 +30,85 @@ def test_journal_ring():
     assert len(entries) == 5
     assert entries[-1].message == "msg9"
     assert "msg9" in j.text()
+
+
+def test_periodic_autosave_is_enabled_by_default_but_explicit_false_is_kept():
+    assert Preferences().auto_save is True
+    assert Preferences.from_dict({}).auto_save is True
+    assert Preferences.from_dict({"auto_save": False}).auto_save is False
+
+
+def test_failed_primary_save_falls_back_to_recovery(tmp_path, monkeypatch):
+    from lmgc90_gui import ProjectController
+
+    controller = ProjectController()
+    controller.new_project("fallback", dimension=2)
+    controller.add(
+        controller.pre().material(name="STEEL", materialType="RIGID", density=7800)
+    )
+    primary = tmp_path / "primary.lmgc90"
+    recovery = tmp_path / "recovery" / "current.lmgc90"
+    original_save = controller.project.save
+
+    def save_with_fallback(path):
+        path = Path(path)
+        if path == primary:
+            raise OSError("simulated primary save failure")
+        if path == recovery:
+            return original_save(path)
+        return original_save(path)
+
+    monkeypatch.setattr(controller.project, "save", save_with_fallback)
+    monkeypatch.setattr(
+        "lmgc90_gui.controller.project_controller.default_recovery_path",
+        lambda: recovery,
+    )
+
+    with pytest.raises(RuntimeError, match="recovery"):
+        controller.save_project(primary)
+
+    assert recovery.is_file()
+    assert controller.filepath is None
+    assert controller.modified
+
+
+def test_controller_writes_factory_body_collection_pickle(tmp_path):
+    import pickle
+
+    from lmgc90_core import AvatarType, ParticlePopulation
+
+    controller = ProjectController()
+    controller.new_project("factory_pickle", dimension=2)
+    population = ParticlePopulation.create(
+        avatar_type=AvatarType.RIGID_DISK,
+        material_name="STEEL",
+        model_name="rigid",
+        centers=[[0.0, 0.0], [1.0, 0.0]],
+        radii=[0.1, 0.1],
+    )
+    controller.project.populations.append(population)
+    controller.project.dynamic_vars["factories"] = [{
+        "name": "factory1",
+        "population_id": population.population_id,
+        "waves": [{"start_step": 1, "body_start": 0, "body_count": 2}],
+    }]
+    path = tmp_path / "body_collection.pkl"
+
+    controller.write_factory_body_collection(path)
+
+    with path.open("rb") as stream:
+        data = pickle.load(stream)
+    assert data["factories"]["factory1"]["body_numbers"] == [1, 2]
+    assert data["populations"][population.population_id] == [1, 2]
+
+
+def test_default_recovery_path_is_under_lmgc90_gui():
+    from lmgc90_gui.utils.preferences import default_recovery_path
+
+    path = default_recovery_path()
+    assert path.parent.name == "recovery"
+    assert path.name == "current.lmgc90"
+    assert path.parent.parent.name == ".lmgc90_gui"
 
 
 def test_preferences_roundtrip(tmp_path: Path):
